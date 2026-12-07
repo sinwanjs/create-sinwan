@@ -21,12 +21,24 @@ type SelectOptions = {
   initialValue: string;
   options: { value: string; label: string; hint?: string }[];
 };
+type MultiselectOptions = {
+  message: string;
+  initialValues: string[];
+  required: boolean;
+  options: { value: string; label: string; hint?: string }[];
+};
 
 const CANCEL = Symbol("cancel");
-const answers: { text: (string | symbol)[]; confirm: (boolean | symbol)[]; select: (string | symbol)[] } = {
+const answers: {
+  text: (string | symbol)[];
+  confirm: (boolean | symbol)[];
+  select: (string | symbol)[];
+  multiselect: (string[] | symbol)[];
+} = {
   text: [],
   confirm: [],
   select: [],
+  multiselect: [],
 };
 
 const text = mock((_options: TextOptions) =>
@@ -37,6 +49,9 @@ const confirm = mock((_options: ConfirmOptions) =>
 );
 const select = mock((_options: SelectOptions) =>
   Promise.resolve(answers.select.shift() ?? ""),
+);
+const multiselect = mock((_options: MultiselectOptions) =>
+  Promise.resolve(answers.multiselect.shift() ?? []),
 );
 const cancel = mock((_message?: string) => {});
 const warn = mock((_message: string) => {});
@@ -50,6 +65,7 @@ mock.module("@clack/prompts", () => ({
   text,
   confirm,
   select,
+  multiselect,
   spinner: () => ({ start: () => {}, stop: () => {}, message: () => {} }),
 }));
 
@@ -73,7 +89,8 @@ describe("runPrompts", () => {
     answers.text = [];
     answers.confirm = [];
     answers.select = [];
-    for (const fn of [text, confirm, select, cancel, warn]) fn.mockClear();
+    answers.multiselect = [];
+    for (const fn of [text, confirm, select, multiselect, cancel, warn]) fn.mockClear();
     process.exit = (code) => {
       throw new ExitSignal(Number(code));
     };
@@ -94,6 +111,7 @@ describe("runPrompts", () => {
       skipInstall: true,
       skipGit: true,
       force: true,
+      agents: ["claude"],
     });
 
     expect(options).toEqual({
@@ -105,6 +123,7 @@ describe("runPrompts", () => {
       skipInstall: true,
       skipGit: true,
       force: true,
+      agents: ["claude"],
     });
     expect(text).not.toHaveBeenCalled();
     expect(select).not.toHaveBeenCalled();
@@ -278,11 +297,83 @@ describe("runPrompts", () => {
       template: "vite-sinwan",
       language: "ts",
       packageManager: "bun",
+      agents: null,
     });
 
     expect(options.targetDir).toBe(tmpDir);
     expect(options.force).toBe(true);
     expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  describe("coding agents", () => {
+    const flags = {
+      projectName: "app",
+      template: "vite-sinwan",
+      language: "ts",
+      packageManager: "bun",
+    };
+
+    it("asks whether to set agents up, then which tools", async () => {
+      answers.confirm = [true];
+      answers.multiselect = [["claude", "cursor"]];
+
+      const options = await ask({ ...flags, targetDir: tmpDir });
+
+      expect(options.agents).toEqual(["claude", "cursor"]);
+      const [confirmOptions] = confirm.mock.calls[0]!;
+      expect(confirmOptions).toEqual({
+        message: "Set up coding agents? (AGENTS.md, agent-notes/)",
+        initialValue: true,
+      });
+      const [toolOptions] = multiselect.mock.calls[0]!;
+      expect(toolOptions.initialValues).toEqual(["claude"]);
+      expect(toolOptions.required).toBe(false);
+      expect(toolOptions.options).toEqual([
+        { value: "claude", label: "Claude Code", hint: "CLAUDE.md, .claude/rules/" },
+        { value: "cursor", label: "Cursor", hint: ".cursor/rules/" },
+      ]);
+    });
+
+    it("keeps AGENTS.md only when no tool is picked", async () => {
+      answers.confirm = [true];
+      answers.multiselect = [[]];
+
+      const options = await ask({ ...flags, targetDir: tmpDir });
+
+      expect(options.agents).toEqual([]);
+    });
+
+    it("writes no agent files when declined", async () => {
+      answers.confirm = [false];
+
+      const options = await ask({ ...flags, targetDir: tmpDir });
+
+      expect(options.agents).toBeNull();
+      expect(multiselect).not.toHaveBeenCalled();
+    });
+
+    it("exits when the tool prompt is cancelled", async () => {
+      answers.confirm = [true];
+      answers.multiselect = [CANCEL];
+
+      await expect(ask({ ...flags, targetDir: tmpDir })).rejects.toEqual(
+        new ExitSignal(1),
+      );
+    });
+
+    it("uses the flag without asking", async () => {
+      const options = await ask({ ...flags, targetDir: tmpDir, agents: null });
+
+      expect(options.agents).toBeNull();
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it("defaults to Claude Code without a terminal", async () => {
+      const options = await askWithoutTerminal({ ...flags, targetDir: tmpDir });
+
+      expect(options.agents).toEqual(["claude"]);
+      expect(confirm).not.toHaveBeenCalled();
+    });
   });
 
   it("exits when overwriting is declined", async () => {

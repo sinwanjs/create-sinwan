@@ -143,6 +143,7 @@ describe("scaffoldProject", () => {
       skipInstall: true,
       skipGit: true,
       force: true,
+      agents: null,
     };
 
     await scaffoldProject(options, fakeVersions);
@@ -183,6 +184,7 @@ describe("scaffoldProject", () => {
       skipInstall: true,
       skipGit: true,
       force: true,
+      agents: null,
     };
 
     await scaffoldProject(options, fakeVersions);
@@ -229,6 +231,7 @@ describe("scaffoldProject", () => {
       skipInstall: true,
       skipGit: true,
       force: true,
+      agents: null,
     };
 
     await scaffoldProject(options, fakeVersions);
@@ -264,6 +267,7 @@ describe("scaffoldProject", () => {
       skipInstall: true,
       skipGit: true,
       force: true,
+      agents: null,
     };
 
     await scaffoldProject(options, fakeVersions);
@@ -311,6 +315,7 @@ describe("scaffoldProject", () => {
       skipInstall: true,
       skipGit: true,
       force: true,
+      agents: null,
     };
 
     await scaffoldProject(options, fakeVersions);
@@ -350,6 +355,7 @@ describe("scaffoldProject", () => {
       skipInstall: true,
       skipGit: true,
       force: true,
+      agents: null,
     };
 
     await scaffoldProject(options, fakeVersions);
@@ -380,6 +386,7 @@ describe("scaffoldProject", () => {
     skipInstall: true,
     skipGit: true,
     force: false,
+    agents: null,
     ...overrides,
   });
 

@@ -1,7 +1,9 @@
 import * as p from "@clack/prompts";
 import { cyan, gray, green } from "kolorist";
 import path from "node:path";
+import { AGENT_TOOLS, DEFAULT_AGENT_TOOLS, isAgentTool } from "./agents.ts";
 import type {
+  AgentTool,
   CreateOptions,
   Framework,
   Language,
@@ -44,6 +46,32 @@ export interface CliArgs {
   skipInstall?: boolean;
   skipGit?: boolean;
   force?: boolean;
+  /** Parsed `--agents` (`null` for `--no-agents`); `undefined` asks, or uses the default without a terminal. */
+  agents?: AgentTool[] | null;
+}
+
+async function selectAgents(): Promise<AgentTool[] | null> {
+  const wanted = handleCancel(
+    await p.confirm({
+      message: "Set up coding agents? (AGENTS.md, agent-notes/)",
+      initialValue: true,
+    }),
+  );
+  if (!wanted) return null;
+  return handleCancel(
+    await p.multiselect<AgentTool>({
+      message: "Add files for these agent tools:",
+      initialValues: [...DEFAULT_AGENT_TOOLS],
+      required: false,
+      options: Object.keys(AGENT_TOOLS)
+        .filter(isAgentTool)
+        .map((key) => ({
+          value: key,
+          label: AGENT_TOOLS[key].label,
+          hint: AGENT_TOOLS[key].hint,
+        })),
+    }),
+  );
 }
 
 async function selectTemplate(): Promise<Template> {
@@ -201,6 +229,11 @@ export async function runPrompts(
     );
   }
 
+  let agents = args.agents;
+  if (agents === undefined) {
+    agents = interactive ? await selectAgents() : [...DEFAULT_AGENT_TOOLS];
+  }
+
   p.outro(
     `Scaffolding ${cyan(template)} (${cyan(language === "ts" ? "TypeScript" : "JavaScript")}) project with ${cyan(packageManager)}...`,
   );
@@ -214,6 +247,7 @@ export async function runPrompts(
     skipInstall: args.skipInstall ?? false,
     skipGit: args.skipGit ?? false,
     force,
+    agents,
   };
 }
 

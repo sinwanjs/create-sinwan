@@ -63,8 +63,20 @@ When npm cannot be reached for a dependency's latest version, the CLI writes `"l
     --skip-install                 Do not install dependencies
     --skip-git                     Do not initialize a git repository
 -f, --force                        Remove existing files in the target directory (keeps .git)
+    --agents <tools>               Coding-agent setup: claude, cursor (comma-separated) or none (default: claude)
+    --no-agents                    Do not write AGENTS.md or other coding-agent files
 -h, --help                         display help for command
 ```
+
+## Coding agents
+
+Every new project gets instructions for coding agents unless you pass `--no-agents`:
+
+- `AGENTS.md` — the rules for any agent (Codex, Cursor, Copilot, Claude Code, …): role and scope, the project's commands and layout, type safety, clean code, verification (typecheck and build) and handoff. Instead of copying Sinwan's rules, it points to the docs that ship with the installed packages (`node_modules/sinwan/agents/llms.txt`, `node_modules/sinwan-engine/agents/llms.txt`, …), so they stay current when you upgrade.
+- `agent-notes/` — the agents' memory: one note per change, searched before each task.
+- `--agents claude` (default): `CLAUDE.md` (imports `AGENTS.md`) and `.claude/rules/`. `--agents cursor`: `.cursor/rules/`. `--agents claude,cursor` for both, `--agents none` for `AGENTS.md` and `agent-notes/` only.
+
+The interactive CLI asks instead. Edit `AGENTS.md` to add your project's own rules.
 
 ### Examples
 

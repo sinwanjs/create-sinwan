@@ -1,13 +1,14 @@
 import { describe, expect, it, mock } from "bun:test";
 import packageJson from "../package.json" with { type: "json" };
 import {
+  AGENT_DOCS_URL,
   CLI_VERSION,
   createProgram,
   defaultCliDeps,
   type CliDeps,
 } from "../src/cli.ts";
 import type { CliArgs } from "../src/prompts.ts";
-import type { CreateOptions } from "../src/types.ts";
+import type { AgentTool, CreateOptions } from "../src/types.ts";
 
 class ExitSignal extends Error {
   constructor(readonly code: number) {
@@ -24,6 +25,7 @@ const baseOptions: CreateOptions = {
   skipInstall: false,
   skipGit: false,
   force: false,
+  agents: null,
 };
 
 function setup(
@@ -83,6 +85,19 @@ describe("createProgram", () => {
     expect(createProgram().version()).toBe(packageJson.version);
   });
 
+  it("ends the help with the agent docs of this version", () => {
+    let help = "";
+    createProgram()
+      .configureOutput({ writeOut: (chunk) => (help += chunk) })
+      .outputHelp();
+    expect(AGENT_DOCS_URL).toBe(
+      `https://unpkg.com/create-sinwan@${packageJson.version}/agents/llms.txt`,
+    );
+    expect(help.trimEnd().split("\n").at(-1)).toBe(
+      `Docs for coding agents: ${AGENT_DOCS_URL}`,
+    );
+  });
+
   it("passes the flags to the prompts", async () => {
     const { prompted, run } = setup();
 
@@ -115,10 +130,31 @@ describe("createProgram", () => {
     ]);
   });
 
+  it.each<[string[], AgentTool[] | null]>([
+    [["--agents", "cursor,claude,cursor"], ["cursor", "claude"]],
+    [["--agents", "none"], []],
+    [["--no-agents"], null],
+  ])("passes %p to the prompts as the agent tools", async (args, agents) => {
+    const { prompted, run } = setup();
+
+    await run("my-app", ...args);
+
+    expect(prompted[0]?.agents).toEqual(agents);
+  });
+
+  it("leaves the agent tools to the prompts without a flag", async () => {
+    const { prompted, run } = setup();
+
+    await run("my-app");
+
+    expect(prompted[0]?.agents).toBeUndefined();
+  });
+
   it.each([
     [["-t", "next"], "Invalid template: next"],
     [["-l", "rust"], "Invalid language: rust"],
     [["-p", "cargo"], "Invalid package manager: cargo"],
+    [["--agents", "copilot"], "Invalid agent tool: copilot (claude, cursor or none)"],
     [
       ["-t", "bun-sinwan-engine", "-p", "npm"],
       "Template bun-sinwan-engine only supports bun, not npm.",
@@ -144,6 +180,18 @@ describe("createProgram", () => {
     expect(output).toContain("install pnpm /tmp/my-app");
     expect(output).toContain("Dependencies installed.");
     expect(events.at(-2)).toBe("next /tmp/my-app pnpm false");
+    expect(output).not.toContain("Coding-agent setup");
+  });
+
+  it("names the coding-agent files after scaffolding", async () => {
+    const { events, run } = setup({ agents: ["claude", "cursor"] });
+
+    await run("my-app");
+
+    const scaffolded = events.findIndex((event) => event.includes("Project scaffolded."));
+    expect(events[scaffolded + 1]).toBe(
+      "log Coding-agent setup: AGENTS.md, agent-notes/, CLAUDE.md, .claude/rules/, .cursor/rules/",
+    );
   });
 
   it("skips git and install when asked", async () => {

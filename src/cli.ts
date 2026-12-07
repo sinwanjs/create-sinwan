@@ -3,9 +3,11 @@ import * as p from "@clack/prompts";
 import { cyan, green } from "kolorist";
 import path from "node:path";
 import packageJson from "../package.json" with { type: "json" };
+import { describeAgentSetup, parseAgentTools } from "./agents.ts";
 import { installDependencies, isPackageManagerAvailable } from "./install.ts";
 import { runPrompts, printNextSteps, type CliArgs } from "./prompts.ts";
 import { initGit, scaffoldProject } from "./scaffold.ts";
+import type { AgentTool } from "./types.ts";
 import {
   getPackageManagersForTemplate,
   isValidLanguage,
@@ -16,7 +18,10 @@ import {
 
 export type Spinner = ReturnType<typeof p.spinner>;
 
-type CliOptions = Omit<CliArgs, "projectName">;
+/** The flags as commander parses them: `--agents <tools>` is a string, `--no-agents` is `false`. */
+type CliOptions = Omit<CliArgs, "projectName" | "agents"> & {
+  agents?: string | false;
+};
 
 export interface CliDeps {
   runPrompts: typeof runPrompts;
@@ -52,6 +57,9 @@ export const defaultCliDeps: CliDeps = {
 
 export const CLI_VERSION = packageJson.version;
 
+/** The agent docs shipped with this version; the last line of `--help`. */
+export const AGENT_DOCS_URL = `https://unpkg.com/create-sinwan@${CLI_VERSION}/agents/llms.txt`;
+
 export function createProgram(deps: CliDeps = defaultCliDeps): Command {
   return new Command()
     .name("create-sinwan")
@@ -74,6 +82,12 @@ export function createProgram(deps: CliDeps = defaultCliDeps): Command {
       "-f, --force",
       "Remove existing files in the target directory (keeps .git)",
     )
+    .option(
+      "--agents <tools>",
+      "Coding-agent setup: AGENTS.md and agent-notes/ plus claude, cursor (comma-separated) or none (default: claude)",
+    )
+    .option("--no-agents", "Do not write AGENTS.md or other coding-agent files")
+    .addHelpText("after", `\nDocs for coding agents: ${AGENT_DOCS_URL}`)
     .action(async (projectName: string | undefined, options: CliOptions) => {
       const templateArg = options.template;
       const languageArg = options.language;
@@ -106,8 +120,21 @@ export function createProgram(deps: CliDeps = defaultCliDeps): Command {
         }
       }
 
+      let agents: AgentTool[] | null | undefined;
+      if (options.agents === false) {
+        agents = null;
+      } else if (options.agents !== undefined) {
+        const parsed = parseAgentTools(options.agents);
+        if (!parsed.ok) {
+          deps.error(parsed.error);
+          return deps.exit(1);
+        }
+        agents = parsed.tools;
+      }
+
       const createOptions = await deps.runPrompts({
         ...options,
+        agents,
         projectName,
       });
 
@@ -130,6 +157,11 @@ export function createProgram(deps: CliDeps = defaultCliDeps): Command {
         }
 
         spinner.stop(`${green("✔")} Project scaffolded.`);
+        if (createOptions.agents !== null) {
+          deps.log(
+            `Coding-agent setup: ${describeAgentSetup(createOptions.agents)}`,
+          );
+        }
         if (unresolvedPackages.length > 0) {
           deps.log(
             `Could not fetch the latest version of ${unresolvedPackages.join(", ")} from npm; package.json uses "latest" instead.`,

@@ -1,0 +1,5 @@
+- Decide names, parameter types and return types before implementing. Use explicit types at module boundaries (exported functions, component props, API payloads); let local variables and callbacks infer.
+- No `any`, `as any`, `Record<string, any>`, `as unknown as T`, `@ts-ignore` or `@ts-expect-error` to get past an error: fix the type model or establish the invariant with a check.
+- Treat untrusted values (request bodies, `JSON.parse`, `fetch` results, storage, environment variables) as `unknown` and narrow them before use. Use `Record<string, unknown>` for genuinely dynamic records.
+- Prefer the framework's exported types over hand-written copies.
+- Keep the type checker clean: section 6 runs it.

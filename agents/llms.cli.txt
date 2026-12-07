@@ -1,0 +1,91 @@
+# create-sinwan — cli
+
+> Sources: src/index.ts, src/cli.ts, src/types.ts · Command: `create-sinwan [project-name] [options]`
+
+## Purpose
+
+How the CLI is run: its one command, the options, what it prints, and how it reports errors (messages and exit codes).
+
+## Usage
+
+Run it from the directory that should contain the new project: `bunx create-sinwan <name> -t <template>` (or `bun create sinwan`, `npm create sinwan@latest`, `pnpm create sinwan`, `yarn create sinwan`). `dist/cli.js` starts with `#!/usr/bin/env node`, so Node or Bun runs it.
+
+Argument and options:
+
+- `[project-name]` — the package name, and the directory (lowercased, spaces → `-`) unless `--target-dir` is given. `.` uses the current directory and takes the name from it (llms.prompts.txt).
+- `-t, --template <template>` — `bun-sinwan`, `vite-sinwan` or `bun-sinwan-engine` (llms.templates.txt).
+- `-l, --language <language>` — `ts` (default without a terminal) or `js`.
+- `-p, --package-manager <manager>` — `bun` (default), `pnpm`, `npm` or `yarn`; the Bun templates accept only `bun`.
+- `--target-dir <dir>` — where to write, relative to the current directory (default: the project name).
+- `--skip-install` — do not run `<pm> install` (llms.install.txt).
+- `--skip-git` — do not run `git init` (llms.install.txt).
+- `-f, --force` — empty the target directory first, keeping `.git` (llms.prompts.txt).
+- `--agents <tools>` — the coding-agent setup: `AGENTS.md` and `agent-notes/` plus `claude`, `cursor` (comma-separated), or `none` for those two only; default `claude` (llms.agents.txt).
+- `--no-agents` — no coding-agent files.
+- `-V, --version` — prints the CLI version; `-h, --help` — the help text, whose last line is the URL of these docs.
+
+Exit codes: 0 when the project is written (also when the install failed or the package manager is not on `PATH`; the output says so); 1 on an invalid option value (template, language, package manager, agent tool), an unknown option, a missing name or template without a terminal, a non-empty target without `--force`, a cancelled or declined prompt, or an error while writing (`Failed: <message>`); 130 on Ctrl+C while scaffolding or installing.
+
+## How it works
+
+`index.ts` runs `createProgram().parseAsync(process.argv)` (`cli.ts`, commander). The action first checks the values of `--template`, `--language`, `--package-manager` and `--agents`, and that the package manager is allowed for the template; each failure prints one line on stderr (`Invalid template: foo`, `Template bun-sinwan only supports bun, not npm.`) and exits 1 before anything else. It then collects the `CreateOptions` (`types.ts`) from the flags and, with a terminal, the prompts (llms.prompts.txt); starts a spinner; scaffolds the template and the agent files (llms.templates.txt, llms.versions.txt, llms.agents.txt); prints `Coding-agent setup: …` unless `--no-agents`; runs `git init` unless `--skip-git`; installs unless `--skip-install` (llms.install.txt); and prints the next steps. While the spinner runs, Ctrl+C stops it and exits 130. Every side effect is injected (`CliDeps`), which is how the tests drive the command; `defaultCliDeps` is what the binary uses.
+
+Commander handles unknown options and `--help` / `--version` itself (`error: unknown option '-v'`, exit 1). Colours (kolorist) turn off when the output is not a terminal.
+
+Exports of `cli.ts` (none is a public API; the package exposes only the binary): `createProgram(deps?)`, `defaultCliDeps`, `CliDeps`, `Spinner`, `CLI_VERSION` (from `package.json`), `AGENT_DOCS_URL` (`https://unpkg.com/create-sinwan@<version>/agents/llms.txt`). `types.ts`: `PackageManager`, `Framework` (`sinwan` | `sinwan-engine`), `Template`, `Language`, `AgentTool` (`claude` | `cursor`), `CreateOptions` (`agents`: the tools, `[]` for `AGENTS.md` only, `null` for none), `TemplateFile`, `PackageManagerInfo`.
+
+## Examples
+
+```sh
+$ create-sinwan -t foo my-app
+Invalid template: foo
+(exit code 1)
+$ create-sinwan my-app -t bun-sinwan -p npm
+Template bun-sinwan only supports bun, not npm.
+(exit code 1)
+$ create-sinwan -v
+error: unknown option '-v'
+(exit code 1)
+$ create-sinwan my-app
+Pass --template (bun-sinwan, vite-sinwan, bun-sinwan-engine): there is no terminal to ask in.
+(exit code 1)
+```
+
+```sh
+# The usual non-interactive run, here without install and git.
+$ create-sinwan my-app -t vite-sinwan --skip-install --skip-git
+Scaffolding vite-sinwan (TypeScript) project with bun...
+✔ Project scaffolded
+Coding-agent setup: AGENTS.md, agent-notes/, CLAUDE.md, .claude/rules/
+✔ Done.
+Next steps:
+  cd my-app
+  bun install
+  bun run dev
+$ ls my-app
+AGENTS.md
+CLAUDE.md
+README.md
+agent-notes
+index.html
+package.json
+public
+src
+tsconfig.app.json
+tsconfig.json
+tsconfig.node.json
+vite.config.ts
+```
+
+## Pitfalls
+
+- An agent has no terminal on stdin, so the CLI never asks: pass the project name and `-t`. Only stdin decides; a piped stdout with a terminal stdin still shows the prompts.
+- `-v` is not the version flag (commander's default is `-V`); `create-sinwan -v` exits 1.
+- The spinner writes its frames and terminal escape codes even when the output is not a terminal, so a CI log shows `◒  Creating my-app` repeated on one line before `◇  ✔ Project scaffolded`. Match on `✔ Project scaffolded` and `✔ Done.`, not on whole lines.
+- Exit code 0 does not mean the dependencies are installed: look for `✔ Dependencies installed.` (llms.install.txt).
+- Option values are checked before the prompts, so an invalid `-t` fails at once even in a terminal; an invalid `-l` with a terminal does too (`Invalid language: rust`).
+
+## Related
+
+- llms.prompts.txt — what is asked, names and directories
+- llms.templates.txt, llms.install.txt, llms.agents.txt

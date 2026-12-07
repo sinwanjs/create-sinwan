@@ -36,6 +36,9 @@ jobs:
       - name: Typecheck
         run: bun x tsc --noEmit
 
+      - name: Agent docs
+        run: bun run check:agents
+
       - name: Test
         run: bun run test
 

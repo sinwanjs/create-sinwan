@@ -1,0 +1,9 @@
+---
+description: {{CODE_TITLE}} rules from AGENTS.md
+globs: {{CODE_GLOB}}
+alwaysApply: false
+---
+
+# {{CODE_TITLE}}
+
+Apply sections 2–5 of `AGENTS.md` (Sinwan docs in `node_modules`, {{CODE_TITLE_LOWER}}, type safety, clean code) to every change in these files. Read `node_modules/{{MAIN_PACKAGE}}/agents/llms.txt` before writing code. Do not duplicate or override the rules here.

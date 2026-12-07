@@ -1,0 +1,55 @@
+# create-sinwan — install
+
+> Sources: src/install.ts · Dependency install, `git init`, next steps
+
+## Purpose
+
+What runs after the files are written: the dependency install, `git init`, and the "Next steps" printed at the end.
+
+## Usage
+
+By default, after `✔ Project scaffolded`:
+
+1. **Git** (skip with `--skip-git`): `git init` then `git add .` in the project, which stages the template and the coding-agent files. No commit is made. A missing `git` or a failure is ignored silently.
+2. **Install** (skip with `--skip-install`): `<pm> install` in the project (`bun install`, `pnpm install`, `npm install`, `yarn install`). Its output is not shown; the spinner ends with one of:
+   - `✔ Dependencies installed.`
+   - `<pm> is not available on PATH.` then `Run cd <dir> && <pm> install manually.`
+   - `Install failed: <pm> exited with code <n>` then `Run <pm> install manually.`
+3. **Next steps**: `✔ Done.`, then `cd <dir>`, `<pm> install` (when it did not install), `<pm> run dev`.
+
+The exit code is 0 in all three install outcomes.
+
+## How it works
+
+`isPackageManagerAvailable(pm)` runs `<pm> --version`. `installDependencies(cwd, pm)` checks the same, then runs `<pm> install` through `runCommand` (`node:child_process` `spawn`, stdio ignored, a shell only on Windows) and returns `{ success, command, error? }`. `printNextSteps(targetDir, pm, skipInstall)` (`prompts.ts`) prints the directory relative to the current one (absolute when it is outside it; quoted when it has spaces). `initGit(dir)` (`scaffold.ts`) runs `git init` and, if that worked, `git add .`.
+
+Exports: `installDependencies`, `isPackageManagerAvailable`, `getPackageManagerInfo`, `getInstallInstructions` (`cd <dir>\n<pm> install`; not used by the CLI).
+
+## Examples
+
+```sh
+$ create-sinwan web -t vite-sinwan --skip-install
+✔ Project scaffolded
+Next steps:
+  cd web
+  bun install
+  bun run dev
+$ git -C web status --short -- AGENTS.md README.md index.html
+A  AGENTS.md
+A  README.md
+A  index.html
+$ git -C web log
+(exit code 128)
+```
+
+## Pitfalls
+
+- `git init` runs in the new directory even when it is inside an existing repository, which creates a nested repository (the parent sees the folder as untracked). In a monorepo or inside the user's repo, pass `--skip-git`.
+- The install output is hidden; when it fails, run `<pm> install` in the project yourself to see why.
+- A `yarn`/`pnpm`/`npm` that is not installed is not an error: the project is still written and the CLI exits 0.
+- The files are staged, not committed: make the first commit yourself if the user wants one.
+
+## Related
+
+- llms.cli.txt — `--skip-install`, `--skip-git`, exit codes
+- llms.templates.txt — the scripts `run dev` starts

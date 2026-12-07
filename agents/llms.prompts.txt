@@ -1,0 +1,92 @@
+# create-sinwan — prompts
+
+> Sources: src/prompts.ts · Questions, project name, target directory, `--force`
+
+## Purpose
+
+Which questions the CLI asks and when, how the project name and target directory are decided, and what happens when the target is not empty.
+
+## Usage
+
+Each question is asked only when its flag is missing and stdin is a terminal:
+
+| Question | Asked when | Without a terminal |
+| --- | --- | --- |
+| Project name | no `[project-name]` | exit 1: `Pass a project name: there is no terminal to ask in.` |
+| Target directory (default: the name) | the name was typed, not given on the command line, and no `--target-dir` | the name |
+| Directory is not empty, remove its contents? (default No) | target not empty and no `--force` | exit 1: `Directory <dir> is not empty. Pass --force to remove its contents.` |
+| Framework (Sinwan / Sinwan Engine), then template | no `-t` | exit 1: `Pass --template (bun-sinwan, vite-sinwan, bun-sinwan-engine): …` |
+| Language (TypeScript / JavaScript) | no `-l` | `ts` |
+| Package manager | no `-p` and the template allows more than one (`vite-sinwan`) | `bun` |
+| Set up coding agents? (default yes), then which tools (Claude Code preselected, Cursor) | no `--agents` / `--no-agents` | `AGENTS.md`, `agent-notes/` and Claude Code files (llms.agents.txt) |
+
+The framework question is skipped when it has one template (Sinwan Engine → `bun-sinwan-engine`).
+
+## How it works
+
+`runPrompts(args, interactive = Boolean(process.stdin.isTTY))` prints the intro, then works through the table above with `@clack/prompts`, and returns the `CreateOptions` used by the scaffold.
+
+- **Name → package name**: `toValidPackageName` trims, lowercases, turns spaces into `-` and other invalid characters into `-`, and keeps a `@scope/` prefix. `My App` becomes `my-app`. A result that is still not a valid npm name exits 1 (`Invalid project name: !!!`).
+- **Name → directory**: `formatTargetDir` lowercases and turns spaces into `-`, relative to the current directory. A scoped name gives nested folders (`@acme/web` → `./@acme/web`). With `.` the project goes into the current directory and the package name is the directory's name. `--target-dir` sets the directory and leaves the package name to the project name.
+- **Empty**: a missing directory, or one holding only `.git`, is empty. Otherwise `--force` (or answering yes) removes everything but `.git`, after the npm versions are fetched and just before the files are written.
+- **Package manager**: `-p` with a manager the template does not allow is refused before the prompts (llms.cli.txt). If the template is chosen at the prompt instead and does not allow that manager, a warning is printed and `bun` is used: `bun-sinwan only supports bun; using bun instead of npm.`
+- Cancelling any prompt (Esc, Ctrl+C) or declining to empty the directory prints `Operation cancelled.` and exits 1.
+
+`printNextSteps(targetDir, packageManager, skipInstall)` is documented in llms.install.txt.
+
+Exports: `runPrompts`, `printNextSteps`, `CliArgs` (the parsed flags; `agents` is already parsed: tools, `null` for `--no-agents`, `undefined` to ask).
+
+## Examples
+
+```sh
+$ create-sinwan "My App" -t vite-sinwan --skip-install --skip-git
+✔ Done.
+  cd my-app
+$ grep '"name"' my-app/package.json
+  "name": "my-app",
+$ create-sinwan my-app -t vite-sinwan
+Directory my-app is not empty. Pass --force to remove its contents.
+(exit code 1)
+$ create-sinwan '!!!' -t vite-sinwan
+Invalid project name: !!!
+(exit code 1)
+```
+
+```sh
+# --target-dir keeps the package name; --force empties the directory first.
+$ mkdir -p out/site && touch out/site/old.txt
+$ create-sinwan api --target-dir out/site -t bun-sinwan-engine --force --skip-install --skip-git
+Scaffolding bun-sinwan-engine (TypeScript) project with bun...
+  cd out/site
+$ grep '"name"' out/site/package.json
+  "name": "api",
+$ ls out/site
+AGENTS.md
+CLAUDE.md
+README.md
+agent-notes
+build.ts
+package.json
+src
+tsconfig.json
+```
+
+```sh
+# "." scaffolds into the current directory and names the package after it.
+$ mkdir shop && cd shop && create-sinwan . -t bun-sinwan-engine --skip-install --skip-git
+  cd .
+$ grep '"name"' package.json
+  "name": "shop",
+```
+
+## Pitfalls
+
+- `--force` removes every file of the target except `.git`, without asking. An agent must not pass it for a folder holding the user's work; ask the user, or choose a new directory.
+- A scoped name (`@acme/web`) creates the directories `@acme/web/`; pass `--target-dir web` to keep it flat.
+- `--target-dir` and `.` are relative to the shell's current directory.
+- Without a terminal the package manager is `bun` unless `-p` is given, even for `vite-sinwan`.
+
+## Related
+
+- llms.cli.txt — options and exit codes
+- llms.templates.txt — what is written

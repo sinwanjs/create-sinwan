@@ -1,5 +1,6 @@
 import { rm, mkdir, rename } from "node:fs/promises";
 import path from "node:path";
+import { AGENT_DOCS_BANNER, checkCliBundle } from "./scripts/dist-check.ts";
 
 const root = path.resolve(import.meta.dirname ?? __dirname);
 const outdir = path.join(root, "dist");
@@ -18,6 +19,7 @@ const result = await Bun.build({
   sourcemap: "linked",
   splitting: false,
   packages: "bundle",
+  banner: AGENT_DOCS_BANNER,
 });
 
 if (!result.success) {
@@ -45,6 +47,12 @@ try {
   await Bun.write(entryPath, content);
 } catch {
   // No sourcemap file — nothing to rename.
+}
+
+const problems = checkCliBundle(await Bun.file(entryPath).text());
+if (problems.length > 0) {
+  for (const problem of problems) console.error(problem);
+  process.exit(1);
 }
 
 console.log("✅ Built dist/cli.js");

@@ -1,0 +1,125 @@
+# create-sinwan — templates
+
+> Sources: src/utils.ts, src/scaffold.ts · Templates: `templates/<ts|js>/<template>/`
+
+## Purpose
+
+The three templates, what each one writes and which scripts it has, and how template files become project files.
+
+## Usage
+
+| Template | Framework | For | Package managers |
+| --- | --- | --- | --- |
+| `-t bun-sinwan` | Sinwan | a frontend app on Bun's dev server and `bun.build()`, with `bun-plugin-sinwan`, Tailwind CSS v4 (`bun-plugin-tailwind`), `sinwan-router` and a small `/api` | bun |
+| `-t vite-sinwan` | Sinwan | a frontend app on Vite with `vite-plugin-sinwan`, `@tailwindcss/vite` and `sinwan-router` | bun, pnpm, npm, yarn |
+| `-t bun-sinwan-engine` | Sinwan Engine | an HTTP server with `sinwan-engine`, a `users` module and a request logger | bun |
+
+Every template exists in TypeScript (`-l ts`, `.ts`/`.tsx`, `tsconfig.json`) and JavaScript (`-l js`, `.js`/`.jsx`, `jsconfig.json` for the frontend templates). The frontend templates render with `createRoot` and `StrictMode` from `sinwan/react`, JSX uses `jsxImportSource: "sinwan"`, and `App` routes Home, About and Contact pages with `Routes`, `Route` and `NavLink` from `sinwan-router`.
+
+**bun-sinwan** — `index.html`, `src/main.tsx`, `src/App.tsx`, `src/pages/`, `src/components/APITester.tsx`, `src/index.css`, `server/index.ts` (dev server), `server/prod.ts` (production server), `server/api.ts` (`GET`/`PUT /api/hello`, `/api/hello/:name`), `build.ts`, `bunfig.toml` (dev-server plugins: Tailwind and `./sinwan-plugin.ts`), `sinwan-plugin.ts` (`sinwan()` with the analysis cache in `.sinwan/cache.json`), `tsconfig.json` (`@/*` → `./src/*`).
+
+| Script | Runs |
+| --- | --- |
+| `dev` | `bun --hot server/index.ts` — bundles `index.html` through the bunfig plugins, HMR |
+| `build` | `bun run build.ts` — `dist/`, minified, `publicPath: "/"`, lazy routes split into chunks |
+| `start` | `NODE_ENV=production bun server/prod.ts` — serves `dist/` and `/api`; exits if `dist/index.html` is missing |
+| `typecheck` | `bun check` (TypeScript only) |
+
+Both servers listen on `PORT`, else 3000.
+
+**vite-sinwan** — `index.html`, `vite.config.ts` (`tailwindcss()`, `sinwan({ hoist, explicitBindings, cache, fastRefresh })`), `src/main.tsx` (keeps the root on `import.meta.hot.data` so state survives HMR), `src/App.tsx`, `src/pages/`, `src/index.css`, `src/App.css`, `src/assets/`, `public/`, `tsconfig.json` + `tsconfig.app.json` + `tsconfig.node.json`. Scripts: `dev` (`vite`), `build` (`tsc -b && vite build`; JavaScript: `vite build`), `preview`.
+
+**bun-sinwan-engine** — `src/index.ts` (`Sinwan.create()`, a logging middleware, `app.register(usersRoute)`, `GET /`, `app.listen(PORT)`), `src/routes/users.route.ts` (`createHttpModule({ prefix: "/users", … })`), `build.ts` (`dist/index.js`, `target: "bun"`), `.env.example` (`PORT=3030`). Scripts: `dev` (`bun --watch src/index.ts`), `build`, `start` (`bun dist/index.js`), `typecheck` (TypeScript only). It listens on `PORT`, else `HTTP_PORT`, else 3030. The JavaScript version has no devDependencies.
+
+Every template also has a `README.md` with the same commands and a `.gitignore`. The coding-agent files (`AGENTS.md`, `agent-notes/`, `CLAUDE.md`, `.claude/`, `.cursor/`) are not part of the template folders; they are generated for each project (llms.agents.txt).
+
+## How it works
+
+`getTemplateDir(template, language)` resolves `templates/<language>/<template>` next to `dist/`. `scaffoldProject(options)`:
+
+1. `collectTemplateFiles` walks it; files ending in `.json`, `.toml`, `.html` or `.md` are templated (`isTemplatedFile`), the rest are copied byte for byte.
+2. The npm versions for the placeholders in the templated files are fetched first (llms.versions.txt), so a network problem never leaves a half-written project.
+3. With `force`, `emptyDir` removes everything in the target but `.git`; then the target is created.
+4. `writeTemplateFile` writes each file: `{{NAME}}` placeholders are replaced (`replacePlaceholders`; `{{PROJECT_NAME}}` is the package name, an unknown key is left as it is), and `_gitignore` becomes `.gitignore` (npm drops `.gitignore` from published packages).
+5. `writeAgentFiles` adds the coding-agent files unless `options.agents` is `null` (llms.agents.txt).
+6. It returns `unresolvedPackages`, the packages written as `latest`.
+
+`initGit(dir)` (also in `scaffold.ts`) is described in llms.install.txt.
+
+`utils.ts` also holds the lists the CLI and prompts use: `FRAMEWORKS`, `TEMPLATES` (label, description, framework), `LANGUAGES`, `PACKAGE_MANAGERS`, `getTemplatesForFramework`, `getPackageManagersForTemplate` (`vite-sinwan` → all four, others → `bun`), `defaultPackageManagerForTemplate` (`bun`), the validators `isValidTemplate`, `isValidFramework`, `isValidLanguage`, `isValidPackageManager`, `isValidPackageName`, the name helpers `toValidPackageName`, `formatTargetDir` (llms.prompts.txt), `isEmptyDir`, `emptyDir`, `canWriteDir`, and `runCommand` (spawns a command with output ignored; used for git and installs). Exports of `scaffold.ts`: `scaffoldProject`, `collectTemplateFiles`, `writeTemplateFile`, `initGit`, `ScaffoldResult`.
+
+## Examples
+
+```sh
+$ create-sinwan web -t bun-sinwan --skip-install --skip-git
+Scaffolding bun-sinwan (TypeScript) project with bun...
+$ ls -a web
+.claude
+.gitignore
+AGENTS.md
+CLAUDE.md
+README.md
+agent-notes
+build.ts
+bun-env.d.ts
+bunfig.toml
+index.html
+package.json
+server
+src
+tsconfig.json
+$ ls web/server
+README.md
+api.ts
+index.ts
+prod.ts
+$ head -1 web/README.md
+# web
+```
+
+```sh
+$ create-sinwan api -t bun-sinwan-engine -l js --skip-install --skip-git
+Scaffolding bun-sinwan-engine (JavaScript) project with bun...
+$ ls -a api
+.claude
+.env.example
+.gitignore
+AGENTS.md
+CLAUDE.md
+README.md
+agent-notes
+build.js
+package.json
+src
+$ grep -A4 '"scripts"' api/package.json
+    "dev": "bun --watch src/index.js",
+    "start": "bun dist/index.js",
+    "build": "bun run build.js"
+```
+
+```sh
+$ create-sinwan site -t vite-sinwan -l js -p npm --skip-install --skip-git
+Scaffolding vite-sinwan (JavaScript) project with npm...
+  npm install
+  npm run dev
+$ ls site/src
+App.css
+App.jsx
+assets
+index.css
+main.jsx
+pages
+```
+
+## Pitfalls
+
+- `bun-sinwan`: `bun start` serves the built `dist/`; run `bun run build` first, or it exits with `dist/index.html is missing. Run \`bun run build\` first.` A static host must serve `index.html` for unknown paths so routes such as `/about` load.
+- `bun-sinwan` and `bun-sinwan-engine` need Bun to run (`Bun.serve`, `bun.build()`, `bunfig.toml`); only `vite-sinwan` works with npm, pnpm or yarn.
+- After moving or renaming files in a Sinwan template, a stale `.sinwan/cache.json` can keep old analysis results: delete it and restart `dev`.
+- Placeholders are replaced only in `.json`, `.toml`, `.html` and `.md` files; a `{{…}}` in a `.ts` file of a template stays as it is.
+
+## Related
+
+- llms.versions.txt — the versions in `package.json`
+- llms.prompts.txt — where the files go
+- `node_modules/sinwan/agents/llms.txt`, `node_modules/sinwan-router/agents/llms.txt`, `node_modules/sinwan-engine/agents/llms.txt` — the generated app's packages

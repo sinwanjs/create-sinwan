@@ -1,0 +1,56 @@
+# create-sinwan — versions
+
+> Sources: src/versions.ts · Dependency versions in the generated `package.json`
+
+## Purpose
+
+How the dependency versions in a new project's `package.json` are chosen, and what happens offline.
+
+## Usage
+
+Nothing to pass: each run asks npm for the newest version of every package the template uses and writes it as a caret range (`"sinwan": "^2.6.1"`). The versions are those of the day you run it, not ones bundled with create-sinwan. When npm cannot be reached for a package, it is written as `"latest"` and the CLI prints, after `✔ Project scaffolded`:
+
+`Could not fetch the latest version of sinwan, vite from npm; package.json uses "latest" instead.`
+
+| Placeholder | Package | In templates |
+| --- | --- | --- |
+| `{{SINWAN_VERSION}}` | `sinwan` | bun-sinwan, vite-sinwan |
+| `{{SINWAN_ROUTER_VERSION}}` | `sinwan-router` | bun-sinwan, vite-sinwan |
+| `{{SINWAN_ENGINE_VERSION}}` | `sinwan-engine` | bun-sinwan-engine |
+| `{{BUN_PLUGIN_SINWAN_VERSION}}` | `bun-plugin-sinwan` | bun-sinwan |
+| `{{BUN_PLUGIN_TAILWIND_VERSION}}` | `bun-plugin-tailwind` | bun-sinwan |
+| `{{TAILWINDCSS_VERSION}}` | `tailwindcss` | bun-sinwan, vite-sinwan |
+| `{{VITE_PLUGIN_SINWAN_VERSION}}` | `vite-plugin-sinwan` | vite-sinwan |
+| `{{VITE_VERSION}}` | `vite` | vite-sinwan |
+| `{{TAILWINDCSS_VITE_VERSION}}` | `@tailwindcss/vite` | vite-sinwan |
+| `{{TYPES_BUN_VERSION}}` | `@types/bun` | bun-sinwan, bun-sinwan-engine (TypeScript) |
+| `{{TYPESCRIPT_VERSION}}` | `typescript` | all TypeScript templates |
+| `{{TYPES_NODE_VERSION}}` | `@types/node` | vite-sinwan (TypeScript) |
+
+## How it works
+
+`packagesInTemplates(contents)` keeps only the packages whose placeholder appears in the template's templated files, so a run fetches what that template needs. `fetchLatestVersions(packages, fetch)` requests `https://registry.npmjs.org/<package>/latest` for all of them at once, each with a 10 s timeout, and turns `version` into `^<version>`; a failed request (network error, non-2xx status, no `version` field) only moves that package to `failed`. `toPlaceholders(versions, projectName)` builds the replacement map: `PROJECT_NAME`, and for every placeholder its version or `"latest"`. The scaffold fetches before it writes anything (llms.templates.txt).
+
+Exports: `VERSION_PLACEHOLDERS`, `packagesInTemplates`, `fetchLatestVersions`, `toPlaceholders`, and the types `VersionMap`, `FetchLike`, `VersionLookup`.
+
+## Examples
+
+```sh
+$ create-sinwan web -t vite-sinwan --skip-install --skip-git
+✔ Project scaffolded
+$ grep -e '"latest"' -e '{{' web/package.json
+(exit code 1)
+$ grep '"sinwan":' web/package.json
+    "sinwan": "^
+```
+
+## Pitfalls
+
+- A project created offline has `"latest"` ranges: the install takes whatever is newest then, and later installs can move across majors. Replace them with `^x.y.z` (`bun add sinwan@latest` writes one) once online.
+- Behind a proxy or a private registry, the lookups still go to `registry.npmjs.org`; a blocked request gives `"latest"`, not an error.
+- To get versions that match an older Sinwan release, edit `package.json` after scaffolding; create-sinwan has no option for it.
+
+## Related
+
+- llms.templates.txt — which files are templated
+- llms.install.txt — the install that follows

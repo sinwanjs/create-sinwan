@@ -1,0 +1,10 @@
+---
+description: Use Bun instead of Node.js, npm, pnpm or yarn
+globs: "**/*.{ts,tsx,js,jsx,html,css}, package.json"
+alwaysApply: false
+---
+
+# Use Bun
+
+Default to Bun: `bun <file>`, `bun install`, `bun run <script>`, `bunx <package>`, `bun test`. Bun loads `.env` automatically. Prefer Bun APIs (`Bun.serve()`, `Bun.file`, `Bun.$`).
+{{BUN_NOTE}}

@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile, cp, readdir } from "node:fs/promises";
 import path from "node:path";
+import { writeAgentFiles } from "./agents.ts";
 import type { CreateOptions, TemplateFile } from "./types.ts";
 import {
   emptyDir,
@@ -102,6 +103,7 @@ export async function scaffoldProject(
   for (const file of files) {
     await writeTemplateFile(file, options.targetDir, placeholders);
   }
+  await writeAgentFiles(options);
 
   return { unresolvedPackages: failed };
 }

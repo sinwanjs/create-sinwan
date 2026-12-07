@@ -2,6 +2,15 @@
 
 All notable changes to **create-sinwan** are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/) and create-sinwan adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-07
+
+### Added
+
+- **Coding-agent setup in every new project** (on by default; `--no-agents` to skip). `AGENTS.md` holds the rules for any agent: role and scope, the project's real commands and layout, type safety, clean code, verification (typecheck and build), what to do when Sinwan itself is the problem, and handoff. It does not copy Sinwan's rules. It points to the agent docs that ship with the installed packages (`node_modules/sinwan/agents/llms.txt`, `sinwan-router`, `sinwan-engine`, the bundler plugin, `DIAGNOSTICS.md`), so a project follows Sinwan upgrades. `agent-notes/` is the agents' memory: areas for the template, a note template, an index, and a first note recording the setup.
+- **`--agents <tools>`** picks the tool files: `claude` (default: `CLAUDE.md` importing `AGENTS.md`, plus `.claude/rules/`), `cursor` (`.cursor/rules/`), both (`claude,cursor`), or `none` (`AGENTS.md` and `agent-notes/` only). The interactive CLI asks instead. After scaffolding, the CLI prints which files it wrote.
+- **Docs for coding agents** ship in the package under `agents/`. `agents/llms.txt` is the index, with one doc per task: the command and its options, the questions asked and the naming rules, the templates, dependency versions, and install/git. The examples in them are tested against the CLI. `create-sinwan --help` ends with their URL (`https://unpkg.com/create-sinwan@<version>/agents/llms.txt`), and the second line of `dist/cli.js` names them.
+- `bun run check:agents` checks that every source file, option and template is documented. It runs in CI, before release and in the test suite.
+
 ## [1.1.0] - 2026-10-29
 
 ### Changed

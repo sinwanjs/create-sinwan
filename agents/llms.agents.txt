@@ -1,0 +1,97 @@
+# create-sinwan — agents
+
+> Sources: src/agents.ts · Fragments: `templates/agents/` · Options: `--agents <tools>`, `--no-agents`
+
+## Purpose
+
+The coding-agent setup written into every new project: `AGENTS.md` (the rules), `agent-notes/` (the agents' memory), and pointer files for Claude Code and Cursor. It is on by default.
+
+## Usage
+
+| Flag | Writes |
+| --- | --- |
+| (none, no terminal) | the default: `AGENTS.md`, `agent-notes/`, Claude Code files |
+| `--agents claude` | `AGENTS.md`, `agent-notes/`, `CLAUDE.md`, `.claude/rules/` |
+| `--agents cursor` | `AGENTS.md`, `agent-notes/`, `.cursor/rules/` |
+| `--agents claude,cursor` | both tools |
+| `--agents none` | `AGENTS.md` and `agent-notes/` only (Codex, Copilot and other tools read `AGENTS.md` directly) |
+| `--no-agents` | nothing |
+
+With a terminal and no flag, the CLI asks "Set up coding agents? (AGENTS.md, agent-notes/)" (default yes), then which tools (Claude Code preselected; none picked means `AGENTS.md` and `agent-notes/` only). After `✔ Project scaffolded` it prints `Coding-agent setup: <files>`. An unknown tool exits 1: `Invalid agent tool: copilot (claude, cursor or none)`.
+
+Files:
+
+- `AGENTS.md` — the single source of rules: role and scope, stack and the project's real commands, project layout, then 1 before you start, 2 Sinwan docs in `node_modules`, 3 writing Sinwan (or sinwan-engine) code, 4 type safety, 5 clean code, 6 verification, 7 when Sinwan itself is the problem, 8 safety and handoff, 9 agent notes.
+- `agent-notes/README.md` — the areas for this template, the note template and the index; `agent-notes/tooling/agent-instructions.md` — the first note, recording the setup.
+- Claude Code: `CLAUDE.md` (imports `AGENTS.md` with `@AGENTS.md`, plus four reminders), `.claude/rules/sinwan.md` or `.claude/rules/api.md` (loaded for `src/` files), `.claude/rules/bun.md` (when the package manager is bun).
+- Cursor: `.cursor/rules/workflow.mdc` (always applied), `.cursor/rules/sinwan.mdc` or `api.mdc` (for `src/` files), `.cursor/rules/use-bun.mdc` (bun only).
+
+## How it works
+
+`writeAgentFiles(options)` runs at the end of `scaffoldProject`, after the template files, so `git add .` stages the agent files too. It reads the generated `package.json` (`readProjectPackage`: its scripts and dependency names) and calls `renderAgentFiles(project, tools)`, which fills the fragments in `templates/agents/` with `fillTemplate` (`{{KEY}}` placeholders; a line holding only an empty placeholder is dropped; a missing value throws).
+
+What is generated rather than written by hand:
+
+- **Commands**: one row per script of the template's `package.json`, as `<pm> run <script>`.
+- **Sinwan docs (section 2)**: a line for each of `sinwan` (with `DIAGNOSTICS.md`), `sinwan-router`, `sinwan-engine`, `bun-plugin-sinwan` and `vite-plugin-sinwan` that the project depends on, pointing to `node_modules/<package>/agents/llms.txt`. The framework rules are not copied: section 3 is a short summary that names those docs as authoritative, so the project follows Sinwan upgrades.
+- **Verification (section 6)**: the `typecheck` script when the template has one, and `build` (for `vite-sinwan` TypeScript: "type checks with `tsc -b`, then builds"); JavaScript projects get a note that there is no type checker.
+- **Layout, code rules and type rules**: one fragment per template (`layout/`), framework (`code/`) and language (`types/`); config lines, the `.sinwan/cache.json` tip (frontends only), the Bun rule's note (Vite apps keep Vite) and the note areas depend on the template.
+
+Exports: `AGENT_TOOLS`, `DEFAULT_AGENT_TOOLS` (`["claude"]`), `isAgentTool`, `parseAgentTools` (`--agents` → `{ ok, tools }` or `{ ok: false, error }`), `describeAgentSetup`, `readProjectPackage`, `fillTemplate`, `renderAgentFiles`, `writeAgentFiles`, `AGENT_TEMPLATE_DIR`, and the types `AgentToolsParse`, `ProjectPackage`, `AgentProject`, `AgentFile`, `FragmentReader`.
+
+## Examples
+
+```sh
+$ create-sinwan web -t vite-sinwan --skip-install --skip-git
+Coding-agent setup: AGENTS.md, agent-notes/, CLAUDE.md, .claude/rules/
+$ ls web/.claude/rules web/agent-notes
+web/.claude/rules:
+bun.md
+sinwan.md
+web/agent-notes:
+README.md
+tooling
+$ head -3 web/CLAUDE.md
+# web
+
+@AGENTS.md
+$ grep -A3 '^## 2\.' web/AGENTS.md
+## 2. Sinwan docs in `node_modules`
+$ grep 'node_modules/sinwan/agents' web/AGENTS.md
+- `node_modules/sinwan/agents/llms.txt` — components, signals, control flow, hooks, server rendering; read "Start here" first.
+$ grep -A4 '^## 6\.' web/AGENTS.md
+A change is done when these pass:
+- `bun run build` (type checks with `tsc -b`, then builds)
+```
+
+```sh
+$ create-sinwan api -t bun-sinwan-engine --agents cursor --skip-install --skip-git
+Coding-agent setup: AGENTS.md, agent-notes/, .cursor/rules/
+$ ls api/.cursor/rules
+api.mdc
+use-bun.mdc
+workflow.mdc
+$ ls api/CLAUDE.md
+(exit code 1)
+$ create-sinwan site -t vite-sinwan --agents copilot
+Invalid agent tool: copilot (claude, cursor or none)
+(exit code 1)
+$ create-sinwan bare -t vite-sinwan --no-agents --skip-install --skip-git
+✔ Done.
+$ ls bare/AGENTS.md
+(exit code 1)
+```
+
+## Pitfalls
+
+- The setup is on by default, also in CI: pass `--no-agents` for a project that must not contain `AGENTS.md`, `CLAUDE.md` or `agent-notes/`.
+- The docs that `AGENTS.md` points to exist only after the install: with `--skip-install`, run `<pm> install` before an agent starts working.
+- The files are written once. create-sinwan never updates the agent setup of an existing project; edit `AGENTS.md` in the project, and record the change in `agent-notes/tooling/agent-instructions.md`.
+- `AGENTS.md` is generic for the template. Add the project's own rules (product scope, design system, API contracts) to it rather than to `CLAUDE.md` or `.cursor/rules/`, which only point to it.
+
+## Related
+
+- llms.cli.txt — `--agents`, `--no-agents`
+- llms.prompts.txt — the two questions
+- llms.templates.txt — what the rest of the project contains
+- `node_modules/sinwan/agents/llms.txt`, `node_modules/sinwan-engine/agents/llms.txt` — what the generated `AGENTS.md` points to

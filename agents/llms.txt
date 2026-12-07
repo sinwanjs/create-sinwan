@@ -1,0 +1,37 @@
+# create-sinwan
+
+> The project generator for Sinwan, like `create-vite`: `bunx create-sinwan <name> -t <template>` copies one of three templates into a new directory — `bun-sinwan` or `vite-sinwan` (a Sinwan frontend app with sinwan-router and Tailwind CSS v4) or `bun-sinwan-engine` (a sinwan-engine HTTP server) — in TypeScript or JavaScript, writes the newest npm version of each package into its `package.json`, adds a coding-agent setup (`AGENTS.md`, `agent-notes/`, Claude Code files), runs `git init`, and installs the dependencies. Read "Rules" before running it for a user.
+
+These files describe the `create-sinwan` CLI for coding agents, one doc per task. The package is the CLI only (`dist/cli.js`, a Node bundle with no dependencies, plus `templates/`); there is no library API. Run it with `bunx create-sinwan …` (or `bun create sinwan`, `npm create sinwan@latest`, `pnpm create sinwan`). These docs ship in the package (`node_modules/create-sinwan/agents/`), the second line of `dist/cli.js` points here, and `create-sinwan --help` ends with their URL. The generated app is documented by its own packages: `node_modules/sinwan/agents/llms.txt`, `node_modules/sinwan-router/agents/llms.txt`, `node_modules/sinwan-engine/agents/llms.txt`.
+
+## Rules
+
+- **Without a terminal, give the name and the template**: `create-sinwan my-app -t vite-sinwan`. Agents and CI have no TTY on stdin, so nothing is asked; a missing name or `--template` exits 1 with a message. The language defaults to `ts` and the package manager to `bun`. [cli](llms.cli.txt), [prompts](llms.prompts.txt)
+- **Pick the template by what the user builds**: a frontend app → `vite-sinwan` (any package manager) or `bun-sinwan` (Bun dev server and `bun.build()`); an HTTP API → `bun-sinwan-engine`. The two Bun templates allow only `-p bun`. [templates](llms.templates.txt)
+- **`--force` deletes the target's contents** (everything but `.git`) before writing. Never pass it for a directory that holds the user's work; without it a non-empty target exits 1 and nothing is touched. [prompts](llms.prompts.txt)
+- **Versions are the newest on npm at scaffold time**, written as `^x.y.z`; they are not tied to the create-sinwan version. Offline, a package is written as `"latest"` with a warning. [versions](llms.versions.txt)
+- **Every project gets a coding-agent setup unless `--no-agents`**: `AGENTS.md` (the rules, pointing to the Sinwan docs in `node_modules`), `agent-notes/` (memory) and, by default, Claude Code files; `--agents claude,cursor` or `--agents none` choose the tool files. [agents](llms.agents.txt)
+- **Install and git run by default and print nothing of their own**: `<pm> install` and `git init && git add .` (no commit) run silently. Use `--skip-install` / `--skip-git` to do them yourself; `git init` runs even inside an existing repository, which nests one. [install](llms.install.txt)
+- **The version flag is `-V`** (`--version`); `-v` is an unknown option (exit 1). [cli](llms.cli.txt)
+- **Exit codes**: 0 when the project is written, even if the install failed or the package manager is missing (read the output); 1 on invalid flags, a missing name or template without a terminal, a non-empty target, a cancelled prompt, or a failed scaffold; 130 on Ctrl+C while scaffolding.
+- Examples in these docs are tested: each `sh` session runs in a fresh empty directory against the CLI source, and the lines under a `$` command appear in its output in that order.
+
+## Tasks
+
+| Need | Read |
+| --- | --- |
+| Create a project without questions | [cli](llms.cli.txt) |
+| Choose a template, see what it contains and its scripts | [templates](llms.templates.txt) |
+| Name, target directory, non-empty directories, the questions asked | [prompts](llms.prompts.txt) |
+| Why `package.json` says `^x.y.z` or `latest` | [versions](llms.versions.txt) |
+| Installing, git, the "Next steps" | [install](llms.install.txt) |
+| `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/`, `agent-notes/` in the new project | [agents](llms.agents.txt) |
+
+## Docs
+
+- [cli](llms.cli.txt): the command, its options, output, errors and exit codes
+- [prompts](llms.prompts.txt): what is asked and when, project name and target directory rules, `--force`
+- [templates](llms.templates.txt): `bun-sinwan`, `vite-sinwan`, `bun-sinwan-engine` in TypeScript and JavaScript — files, scripts, how they are written
+- [versions](llms.versions.txt): how dependency versions are filled in
+- [install](llms.install.txt): dependency install, `git init`, next steps
+- [agents](llms.agents.txt): the coding-agent setup of the new project — `--agents`, `--no-agents`, the files and how they are generated

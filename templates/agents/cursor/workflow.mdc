@@ -1,0 +1,8 @@
+---
+description: Apply the {{PROJECT_NAME}} agent workflow from AGENTS.md
+alwaysApply: true
+---
+
+# {{PROJECT_NAME}} workflow
+
+Read and apply `AGENTS.md`: role and scope, the agent notes in `agent-notes/` (search before starting, write a note for every change), verification and handoff. Keep the rules there rather than duplicating or overriding them here.
