@@ -18,6 +18,7 @@ Each question is asked only when its flag is missing and stdin is a terminal:
 | Framework (Sinwan / Sinwan Engine), then template | no `-t` | exit 1: `Pass --template (bun-sinwan, vite-sinwan, bun-sinwan-engine): …` |
 | Language (TypeScript / JavaScript) | no `-l` | `ts` |
 | Package manager | no `-p` and the template allows more than one (`vite-sinwan`) | `bun` |
+| Set up sinwan-ui components? (default yes) | template `bun-sinwan` or `vite-sinwan`, no `--ui` / `--no-ui` | sinwan-ui is set up (llms.ui.txt) |
 | Set up coding agents? (default yes), then which tools (Claude Code preselected, Cursor) | no `--agents` / `--no-agents` | `AGENTS.md`, `agent-notes/` and Claude Code files (llms.agents.txt) |
 
 The framework question is skipped when it has one template (Sinwan Engine → `bun-sinwan-engine`).

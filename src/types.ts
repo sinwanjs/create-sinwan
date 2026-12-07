@@ -19,6 +19,8 @@ export interface CreateOptions {
    * `agent-notes/`, plus the files of each listed tool.
    */
   agents: AgentTool[] | null;
+  /** Run `sinwan-ui init` after the install (Sinwan frontend templates only). */
+  ui: boolean;
 }
 
 export interface TemplateFile {

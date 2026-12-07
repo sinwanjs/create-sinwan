@@ -65,8 +65,14 @@ When npm cannot be reached for a dependency's latest version, the CLI writes `"l
 -f, --force                        Remove existing files in the target directory (keeps .git)
     --agents <tools>               Coding-agent setup: claude, cursor (comma-separated) or none (default: claude)
     --no-agents                    Do not write AGENTS.md or other coding-agent files
+    --ui                           Set up sinwan-ui components after the install (default for Sinwan frontend templates)
+    --no-ui                        Do not set up sinwan-ui
 -h, --help                         display help for command
 ```
+
+## sinwan-ui components
+
+For `bun-sinwan` and `vite-sinwan`, create-sinwan sets the app up for [sinwan-ui](https://github.com/sinwanjs/sinwan-ui-registry) right after the install, by running `bunx sinwan-ui@latest init --defaults --yes`: `sinwan-ui.json`, the `@/` alias, the `cn` helper, the theme stylesheet and `sinwan-ui-core`. Then add components with `bunx sinwan-ui add button`. The sinwan-ui CLI runs on Bun, so Bun must be installed whatever the package manager. It is on by default (the interactive CLI asks, default yes); pass `--no-ui` to skip it.
 
 ## Coding agents
 

@@ -41,6 +41,7 @@ function project(template: Template, language: Language, overrides: Partial<Agen
     language,
     packageManager: "bun",
     date: "2026-12-07",
+    ui: false,
     ...overrides,
   };
 }
@@ -230,6 +231,29 @@ describe("renderAgentFiles", () => {
     expect(agents).toContain("- `bun run build`\n- There is no type checker");
   });
 
+  it("adds the sinwan-ui rules, docs and notes area when sinwan-ui is set up", async () => {
+    const docs = byPath(
+      await renderAgentFiles(project("vite-sinwan", "ts", { ui: true }), ["claude", "cursor"]),
+    );
+    const agents = docs["AGENTS.md"]!;
+    expect(agents).toContain("\n### Components with sinwan-ui\n");
+    expect(agents.indexOf("### Components with sinwan-ui")).toBeLessThan(agents.indexOf("## 4. Type safety"));
+    expect(agents).toContain("- `node_modules/sinwan-ui-core/agents/llms.txt` — behaviour of the sinwan-ui components");
+    expect(agents).toContain("- `src/components/ui/llms.<item>.txt` — the doc of each component");
+    expect(docs["agent-notes/README.md"]).toContain("| `ui/` | sinwan-ui components");
+    expect(docs["CLAUDE.md"]).toContain("- Build UI from sinwan-ui first:");
+    expect(docs[".cursor/rules/sinwan.mdc"]).toContain("- Build UI from sinwan-ui first:");
+  });
+
+  it("leaves sinwan-ui out of a project without it", async () => {
+    const docs = byPath(await renderAgentFiles(project("vite-sinwan", "ts"), ["claude", "cursor"]));
+    expect(docs["AGENTS.md"]).not.toContain("### Components with sinwan-ui");
+    expect(docs["AGENTS.md"]).not.toContain("node_modules/sinwan-ui-core/agents/llms.txt` — behaviour");
+    expect(docs["agent-notes/README.md"]).not.toContain("| `ui/` |");
+    expect(docs["CLAUDE.md"]).not.toContain("Build UI from sinwan-ui");
+    expect(docs[".cursor/rules/sinwan.mdc"]).not.toContain("Build UI from sinwan-ui");
+  });
+
   it("writes only AGENTS.md and agent-notes/ without tools", async () => {
     const files = await renderAgentFiles(project("vite-sinwan", "ts"), []);
     expect(files.map((file) => file.path)).toEqual([
@@ -248,6 +272,7 @@ describe("renderAgentFiles", () => {
     for (const template of Object.keys(TEMPLATES) as Template[]) {
       for (const language of ["ts", "js"] as const) {
         await renderAgentFiles(project(template, language), ["claude", "cursor"], read);
+        await renderAgentFiles(project(template, language, { ui: true }), ["claude", "cursor"], read);
       }
     }
     const fragments = (readdirSync(AGENT_TEMPLATE_DIR, { recursive: true }) as string[])
@@ -278,6 +303,7 @@ describe("writeAgentFiles", () => {
     skipGit: true,
     force: false,
     agents,
+    ui: false,
   });
 
   it("writes nothing when agents are off", async () => {

@@ -4,10 +4,15 @@ All notable changes to **create-sinwan** are documented in this file. The format
 
 ## [1.2.0] - 2026-12-07
 
+### Fixed
+
+- **Typecheck with `@clack/prompts` 1.x**: cancelled prompts are narrowed with its `CANCEL_SYMBOL`, so `tsc` passes again after the dependency upgrade.
+
 ### Added
 
 - **Coding-agent setup in every new project** (on by default; `--no-agents` to skip). `AGENTS.md` holds the rules for any agent: role and scope, the project's real commands and layout, type safety, clean code, verification (typecheck and build), what to do when Sinwan itself is the problem, and handoff. It does not copy Sinwan's rules. It points to the agent docs that ship with the installed packages (`node_modules/sinwan/agents/llms.txt`, `sinwan-router`, `sinwan-engine`, the bundler plugin, `DIAGNOSTICS.md`), so a project follows Sinwan upgrades. `agent-notes/` is the agents' memory: areas for the template, a note template, an index, and a first note recording the setup.
 - **`--agents <tools>`** picks the tool files: `claude` (default: `CLAUDE.md` importing `AGENTS.md`, plus `.claude/rules/`), `cursor` (`.cursor/rules/`), both (`claude,cursor`), or `none` (`AGENTS.md` and `agent-notes/` only). The interactive CLI asks instead. After scaffolding, the CLI prints which files it wrote.
+- **Sinwan frontend apps are set up for sinwan-ui components** (`bun-sinwan`, `vite-sinwan`; on by default, `--no-ui` to skip, `--ui` to skip the question). After the install it runs `bunx sinwan-ui@latest init --defaults --yes` (`sinwan-ui.json`, the `@/` alias, `cn`, the theme, `sinwan-ui-core`) and prints `bunx sinwan-ui add button` as the next step; with `--skip-install` it prints the `init` command instead. The interactive CLI asks (default yes). With sinwan-ui, the generated `AGENTS.md` adds the sinwan-ui rules (registry first, the doc next to each component, theme tokens) and points to `node_modules/sinwan-ui-core/agents/llms.txt`. `--ui` with `bun-sinwan-engine` exits 1.
 - **Docs for coding agents** ship in the package under `agents/`. `agents/llms.txt` is the index, with one doc per task: the command and its options, the questions asked and the naming rules, the templates, dependency versions, and install/git. The examples in them are tested against the CLI. `create-sinwan --help` ends with their URL (`https://unpkg.com/create-sinwan@<version>/agents/llms.txt`), and the second line of `dist/cli.js` names them.
 - `bun run check:agents` checks that every source file, option and template is documented. It runs in CI, before release and in the test suite.
 

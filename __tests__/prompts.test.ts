@@ -112,6 +112,7 @@ describe("runPrompts", () => {
       skipGit: true,
       force: true,
       agents: ["claude"],
+      ui: true,
     });
 
     expect(options).toEqual({
@@ -124,6 +125,7 @@ describe("runPrompts", () => {
       skipGit: true,
       force: true,
       agents: ["claude"],
+      ui: true,
     });
     expect(text).not.toHaveBeenCalled();
     expect(select).not.toHaveBeenCalled();
@@ -298,11 +300,72 @@ describe("runPrompts", () => {
       language: "ts",
       packageManager: "bun",
       agents: null,
+      ui: false,
     });
 
     expect(options.targetDir).toBe(tmpDir);
     expect(options.force).toBe(true);
     expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  describe("sinwan-ui", () => {
+    const flags = { projectName: "app", language: "ts", packageManager: "bun", agents: null };
+
+    it("asks for a Sinwan frontend template, yes by default", async () => {
+      answers.confirm = [true];
+
+      const options = await ask({ ...flags, template: "bun-sinwan", targetDir: tmpDir });
+
+      expect(options.ui).toBe(true);
+      expect(confirm.mock.calls[0]![0]).toEqual({
+        message: "Set up sinwan-ui components? (runs sinwan-ui init: theme, cn helper, @/ alias)",
+        initialValue: true,
+      });
+    });
+
+    it("keeps the answer no", async () => {
+      answers.confirm = [false];
+
+      const options = await ask({ ...flags, template: "vite-sinwan", targetDir: tmpDir });
+
+      expect(options.ui).toBe(false);
+    });
+
+    it("exits when the question is cancelled", async () => {
+      answers.confirm = [CANCEL];
+
+      await expect(
+        ask({ ...flags, template: "vite-sinwan", targetDir: tmpDir }),
+      ).rejects.toEqual(new ExitSignal(1));
+    });
+
+    it("uses --ui and --no-ui without asking", async () => {
+      expect((await ask({ ...flags, template: "vite-sinwan", targetDir: tmpDir, ui: true })).ui).toBe(true);
+      expect((await ask({ ...flags, template: "vite-sinwan", targetDir: tmpDir, ui: false })).ui).toBe(false);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it("is on without a terminal unless --no-ui is given", async () => {
+      expect((await askWithoutTerminal({ ...flags, template: "vite-sinwan", targetDir: tmpDir })).ui).toBe(true);
+      expect((await askWithoutTerminal({ ...flags, template: "bun-sinwan", targetDir: tmpDir })).ui).toBe(true);
+      expect((await askWithoutTerminal({ ...flags, template: "vite-sinwan", targetDir: tmpDir, ui: false })).ui).toBe(false);
+      expect((await askWithoutTerminal({ ...flags, template: "bun-sinwan-engine", targetDir: tmpDir })).ui).toBe(false);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it("is never asked for the server template, and --ui is dropped with a warning", async () => {
+      const silent = await ask({ ...flags, template: "bun-sinwan-engine", targetDir: tmpDir });
+      expect(silent.ui).toBe(false);
+      expect(confirm).not.toHaveBeenCalled();
+      expect(warn).not.toHaveBeenCalled();
+
+      answers.select = ["sinwan-engine"];
+      const chosen = await ask({ projectName: "app", language: "ts", agents: null, targetDir: tmpDir, ui: true });
+      expect(chosen.ui).toBe(false);
+      expect(warn).toHaveBeenCalledWith(
+        "sinwan-ui is for Sinwan frontend templates; skipping it for bun-sinwan-engine.",
+      );
+    });
   });
 
   describe("coding agents", () => {
@@ -311,6 +374,7 @@ describe("runPrompts", () => {
       template: "vite-sinwan",
       language: "ts",
       packageManager: "bun",
+      ui: false,
     };
 
     it("asks whether to set agents up, then which tools", async () => {

@@ -91,6 +91,8 @@ export interface AgentProject extends ProjectPackage {
   packageManager: PackageManager;
   /** `YYYY-MM-DD`, written into the first agent note. */
   date: string;
+  /** sinwan-ui is set up: adds its rules, docs and notes area. */
+  ui: boolean;
 }
 
 export interface AgentFile {
@@ -213,6 +215,19 @@ const AREAS: Record<Template, readonly (readonly [string, string])[]> = {
   ],
 };
 
+const UI_DOCS: readonly string[] = [
+  "- `node_modules/sinwan-ui-core/agents/llms.txt` — behaviour of the sinwan-ui components: overlays, menus, controls, focus, theme (installed by `sinwan-ui init`).",
+  "- `src/components/ui/llms.<item>.txt` — the doc of each component added with `sinwan-ui add`, next to its file.",
+];
+
+const UI_REMINDER =
+  "- Build UI from sinwan-ui first: `bunx sinwan-ui search <query>`, `bunx sinwan-ui add <item>`; read `src/components/ui/llms.<item>.txt` (`AGENTS.md` section 3).";
+
+const UI_AREA = [
+  "ui",
+  "sinwan-ui components in `src/components/ui/`, the theme (`src/styles/global.css`), `sinwan-ui.json`",
+] as const;
+
 const SHARED_AREAS: readonly (readonly [string, string])[] = [
   ["tooling", "Build, dev server, configuration, scripts, agent instructions"],
   ["deps", "Dependency updates and upgrades"],
@@ -272,6 +287,7 @@ function values(project: AgentProject): Record<string, string> {
         : []),
     ],
   );
+  if (project.ui) docs.push(...UI_DOCS);
   const checkLines = checks(project);
   const codeExtensions =
     framework === "sinwan" ? (ts ? "{ts,tsx,css}" : "{js,jsx,css}") : language;
@@ -301,7 +317,8 @@ function values(project: AgentProject): Record<string, string> {
       framework === "sinwan"
         ? `4. If the app keeps old behaviour after an upgrade or after moving files, delete \`.sinwan/cache.json\` and restart \`${pm} run dev\`.`
         : "",
-    AREAS: [...AREAS[template], ...SHARED_AREAS]
+    UI_REMINDER: project.ui ? UI_REMINDER : "",
+    AREAS: [...AREAS[template], ...(project.ui ? [UI_AREA] : []), ...SHARED_AREAS]
       .map(([area, about]) => `| \`${area}/\` | ${about} |`)
       .join("\n"),
     BUN_NOTE: BUN_NOTE[template],
@@ -323,7 +340,10 @@ export async function renderAgentFiles(
   const all: Record<string, string> = {
     ...base,
     LAYOUT: await fragment(`layout/${project.template}.md`),
-    CODE: await fragment(`code/${framework}.md`),
+    CODE: [
+      await fragment(`code/${framework}.md`),
+      ...(project.ui ? [await fragment("code/sinwan-ui.md")] : []),
+    ].join("\n\n"),
     TYPES: await fragment(`types/${project.language}.md`),
   };
   const render = async (name: string) => fillTemplate(await read(name), all);
@@ -376,6 +396,7 @@ export async function writeAgentFiles(
       language: options.language,
       packageManager: options.packageManager,
       date,
+      ui: options.ui,
     },
     tools,
   );

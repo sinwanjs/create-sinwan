@@ -9,6 +9,7 @@ import {
 } from "../src/cli.ts";
 import type { CliArgs } from "../src/prompts.ts";
 import type { AgentTool, CreateOptions } from "../src/types.ts";
+import { SINWAN_UI_INIT_COMMAND } from "../src/ui.ts";
 
 class ExitSignal extends Error {
   constructor(readonly code: number) {
@@ -26,6 +27,7 @@ const baseOptions: CreateOptions = {
   skipGit: false,
   force: false,
   agents: null,
+  ui: false,
 };
 
 function setup(
@@ -55,10 +57,24 @@ function setup(
     printNextSteps: (dir, manager, skipInstall) => {
       events.push(`next ${dir} ${manager} ${skipInstall}`);
     },
+    setupSinwanUi: async (cwd) => {
+      events.push(`ui ${cwd}`);
+      return { success: true, command: SINWAN_UI_INIT_COMMAND };
+    },
     spinner: () => ({
-      start: (msg) => events.push(`start ${msg}`),
-      stop: (msg) => events.push(`stop ${msg}`),
-      message: (msg) => events.push(`message ${msg}`),
+      start: (msg) => {
+        events.push(`start ${msg}`);
+      },
+      stop: (msg) => {
+        events.push(`stop ${msg}`);
+      },
+      message: (msg) => {
+        events.push(`message ${msg}`);
+      },
+      cancel: () => {},
+      error: () => {},
+      clear: () => {},
+      isCancelled: false,
     }),
     log: (message) => events.push(`log ${message}`),
     error: (message) => events.push(`error ${message}`),
@@ -181,6 +197,86 @@ describe("createProgram", () => {
     expect(output).toContain("Dependencies installed.");
     expect(events.at(-2)).toBe("next /tmp/my-app pnpm false");
     expect(output).not.toContain("Coding-agent setup");
+  });
+
+  describe("sinwan-ui", () => {
+    it.each<[string[], boolean | undefined]>([
+      [["--ui"], true],
+      [["--no-ui"], false],
+      [[], undefined],
+    ])("passes %p to the prompts", async (args, ui) => {
+      const { prompted, run } = setup();
+
+      await run("my-app", ...args);
+
+      expect(prompted[0]?.ui).toBe(ui);
+    });
+
+    it("refuses --ui with the server template", async () => {
+      const { events, prompted, run } = setup();
+
+      await expect(run("my-api", "-t", "bun-sinwan-engine", "--ui")).rejects.toEqual(
+        new ExitSignal(1),
+      );
+
+      expect(events).toEqual([
+        "error sinwan-ui needs a Sinwan frontend template (bun-sinwan, vite-sinwan), not bun-sinwan-engine.",
+      ]);
+      expect(prompted).toEqual([]);
+    });
+
+    it("runs sinwan-ui init after the install", async () => {
+      const { events, run } = setup({ ui: true });
+
+      await run("my-app");
+
+      const installed = events.indexOf("stop ✔ Dependencies installed.");
+      expect(installed).toBeGreaterThan(-1);
+      expect(events.slice(installed + 1, installed + 6)).toEqual([
+        "start Setting up sinwan-ui...",
+        "ui /tmp/my-app",
+        "stop ✔ sinwan-ui set up.",
+        "log Add components: bunx sinwan-ui add button",
+        "next /tmp/my-app pnpm false",
+      ]);
+    });
+
+    it("prints the command when sinwan-ui init fails", async () => {
+      const { events, run } = setup(
+        { ui: true },
+        {
+          setupSinwanUi: async () => ({
+            success: false,
+            command: SINWAN_UI_INIT_COMMAND,
+            error: "bun exited with code 1",
+          }),
+        },
+      );
+
+      await run("my-app");
+
+      expect(events).toContain("stop sinwan-ui setup failed: bun exited with code 1");
+      expect(events).toContain(
+        `log Run cd /tmp/my-app && ${SINWAN_UI_INIT_COMMAND} manually.`,
+      );
+    });
+
+    it("leaves sinwan-ui for later when nothing was installed", async () => {
+      const { events, run } = setup({ ui: true, skipInstall: true });
+
+      await run("my-app");
+
+      expect(events).toContain(`log Set sinwan-ui up after installing: ${SINWAN_UI_INIT_COMMAND}`);
+      expect(events.some((event) => event.startsWith("ui "))).toBe(false);
+    });
+
+    it("does nothing without the option", async () => {
+      const { events, run } = setup();
+
+      await run("my-app");
+
+      expect(events.some((event) => event.includes("sinwan-ui"))).toBe(false);
+    });
   });
 
   it("names the coding-agent files after scaffolding", async () => {

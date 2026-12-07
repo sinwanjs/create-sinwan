@@ -28,6 +28,8 @@ describe("agent docs", () => {
       "force",
       "agents",
       "no-agents",
+      "ui",
+      "no-ui",
     ]);
   });
 });

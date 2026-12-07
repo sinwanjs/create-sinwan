@@ -2,6 +2,7 @@ import * as p from "@clack/prompts";
 import { cyan, gray, green } from "kolorist";
 import path from "node:path";
 import { AGENT_TOOLS, DEFAULT_AGENT_TOOLS, isAgentTool } from "./agents.ts";
+import { supportsSinwanUi } from "./ui.ts";
 import type {
   AgentTool,
   CreateOptions,
@@ -32,7 +33,7 @@ function fail(message: string): never {
   return process.exit(1);
 }
 
-function handleCancel<T>(value: T | symbol): T {
+function handleCancel<T>(value: T | typeof p.CANCEL_SYMBOL): T {
   if (p.isCancel(value)) return fail("Operation cancelled.");
   return value;
 }
@@ -48,6 +49,29 @@ export interface CliArgs {
   force?: boolean;
   /** Parsed `--agents` (`null` for `--no-agents`); `undefined` asks, or uses the default without a terminal. */
   agents?: AgentTool[] | null;
+  /** `--ui` / `--no-ui`; `undefined` asks for a Sinwan frontend template, or sets it up without a terminal. */
+  ui?: boolean;
+}
+
+async function chooseSinwanUi(
+  template: Template,
+  requested: boolean | undefined,
+  interactive: boolean,
+): Promise<boolean> {
+  if (!supportsSinwanUi(template)) {
+    if (requested) {
+      p.log.warn(`sinwan-ui is for Sinwan frontend templates; skipping it for ${template}.`);
+    }
+    return false;
+  }
+  if (requested !== undefined) return requested;
+  if (!interactive) return true;
+  return handleCancel(
+    await p.confirm({
+      message: "Set up sinwan-ui components? (runs sinwan-ui init: theme, cn helper, @/ alias)",
+      initialValue: true,
+    }),
+  );
 }
 
 async function selectAgents(): Promise<AgentTool[] | null> {
@@ -229,6 +253,8 @@ export async function runPrompts(
     );
   }
 
+  const ui = await chooseSinwanUi(template, args.ui, interactive);
+
   let agents = args.agents;
   if (agents === undefined) {
     agents = interactive ? await selectAgents() : [...DEFAULT_AGENT_TOOLS];
@@ -248,6 +274,7 @@ export async function runPrompts(
     skipGit: args.skipGit ?? false,
     force,
     agents,
+    ui,
   };
 }
 

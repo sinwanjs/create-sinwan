@@ -8,6 +8,7 @@ import { installDependencies, isPackageManagerAvailable } from "./install.ts";
 import { runPrompts, printNextSteps, type CliArgs } from "./prompts.ts";
 import { initGit, scaffoldProject } from "./scaffold.ts";
 import type { AgentTool } from "./types.ts";
+import { SINWAN_UI_INIT_COMMAND, setupSinwanUi, supportsSinwanUi } from "./ui.ts";
 import {
   getPackageManagersForTemplate,
   isValidLanguage,
@@ -30,6 +31,7 @@ export interface CliDeps {
   isPackageManagerAvailable: typeof isPackageManagerAvailable;
   installDependencies: typeof installDependencies;
   printNextSteps: typeof printNextSteps;
+  setupSinwanUi: typeof setupSinwanUi;
   spinner: () => Spinner;
   log: (message: string) => void;
   error: (message: string) => void;
@@ -45,6 +47,7 @@ export const defaultCliDeps: CliDeps = {
   isPackageManagerAvailable,
   installDependencies,
   printNextSteps,
+  setupSinwanUi,
   spinner: () => p.spinner(),
   log: (message) => console.log(message),
   error: (message) => console.error(message),
@@ -87,6 +90,11 @@ export function createProgram(deps: CliDeps = defaultCliDeps): Command {
       "Coding-agent setup: AGENTS.md and agent-notes/ plus claude, cursor (comma-separated) or none (default: claude)",
     )
     .option("--no-agents", "Do not write AGENTS.md or other coding-agent files")
+    .option(
+      "--ui",
+      "Set up sinwan-ui components after the install (sinwan-ui init; default for Sinwan frontend templates)",
+    )
+    .option("--no-ui", "Do not set up sinwan-ui (and do not ask)")
     .addHelpText("after", `\nDocs for coding agents: ${AGENT_DOCS_URL}`)
     .action(async (projectName: string | undefined, options: CliOptions) => {
       const templateArg = options.template;
@@ -118,6 +126,18 @@ export function createProgram(deps: CliDeps = defaultCliDeps): Command {
           );
           deps.exit(1);
         }
+      }
+
+      if (
+        options.ui === true &&
+        templateArg &&
+        isValidTemplate(templateArg) &&
+        !supportsSinwanUi(templateArg)
+      ) {
+        deps.error(
+          `sinwan-ui needs a Sinwan frontend template (bun-sinwan, vite-sinwan), not ${templateArg}.`,
+        );
+        deps.exit(1);
       }
 
       let agents: AgentTool[] | null | undefined;
@@ -196,6 +216,27 @@ export function createProgram(deps: CliDeps = defaultCliDeps): Command {
             } else {
               spinner.stop(`Install failed: ${result.error}`);
               deps.log(`Run ${cyan(result.command)} manually.`);
+            }
+          }
+        }
+
+        if (createOptions.ui) {
+          if (!installed) {
+            deps.log(
+              `Set sinwan-ui up after installing: ${cyan(SINWAN_UI_INIT_COMMAND)}`,
+            );
+          } else {
+            spinner = deps.spinner();
+            spinner.start("Setting up sinwan-ui...");
+            const result = await deps.setupSinwanUi(createOptions.targetDir);
+            if (result.success) {
+              spinner.stop(`${green("✔")} sinwan-ui set up.`);
+              deps.log(`Add components: ${cyan("bunx sinwan-ui add button")}`);
+            } else {
+              spinner.stop(`sinwan-ui setup failed: ${result.error}`);
+              deps.log(
+                `Run ${cyan(`cd ${createOptions.targetDir} && ${result.command}`)} manually.`,
+              );
             }
           }
         }

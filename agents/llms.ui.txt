@@ -1,0 +1,80 @@
+# create-sinwan — ui
+
+> Sources: src/ui.ts · Options: `--ui`, `--no-ui` · Runs: `bunx sinwan-ui@latest init --defaults --yes`
+
+## Purpose
+
+Setting a new Sinwan frontend app up for sinwan-ui, the component registry (styled, accessible components copied into `src/components/ui/`, like shadcn/ui), in the same run.
+
+## Usage
+
+| Flag | Result |
+| --- | --- |
+| (none, no terminal) | the default for `bun-sinwan` and `vite-sinwan`: after the install, runs `sinwan-ui init` in the project |
+| (none, terminal) | asks "Set up sinwan-ui components?" (default yes) |
+| `--ui` | sets it up without asking |
+| `--no-ui` | no sinwan-ui, no question |
+
+The server template never gets it.
+
+Only the Sinwan frontend templates: `create-sinwan api -t bun-sinwan-engine --ui` exits 1 (`sinwan-ui needs a Sinwan frontend template (bun-sinwan, vite-sinwan), not bun-sinwan-engine.`). When the template is picked at the prompt instead, `--ui` is dropped with a warning.
+
+What `sinwan-ui init --defaults --yes` does (sinwan-ui's own docs: the URL on the last line of `bunx sinwan-ui --help`): writes `sinwan-ui.json`, adds the `@/*` alias (tsconfig paths and, for Vite, `resolve.alias`), writes `src/lib/utils` (`cn`) and the theme `src/styles/global.css`, makes `src/index.css` import the theme, and installs `sinwan-ui-core`, `clsx`, `tailwind-merge` and `tw-animate-css` with the project's package manager (from its lockfile).
+
+Output after `✔ Dependencies installed`: `✔ sinwan-ui set up.` and `Add components: bunx sinwan-ui add button`. Without an install (`--skip-install`, a failed install, or a missing package manager): `Set sinwan-ui up after installing: bunx sinwan-ui@latest init --defaults --yes`. A failed `init` prints `sinwan-ui setup failed: <error>` and `Run cd <dir> && bunx sinwan-ui@latest init --defaults --yes manually.`; the exit code stays 0.
+
+With the coding-agent setup (llms.agents.txt), `AGENTS.md` gets a "Components with sinwan-ui" part in section 3 (registry first, the doc next to each copy, controlled props, theme tokens), section 2 points to `node_modules/sinwan-ui-core/agents/llms.txt` and `src/components/ui/llms.<item>.txt`, `agent-notes/` gets a `ui/` area, and `CLAUDE.md` and the Cursor rule remind agents to build UI from sinwan-ui first.
+
+## How it works
+
+`supportsSinwanUi(template)` is true for the `sinwan` framework. `runPrompts` decides `CreateOptions.ui` (llms.prompts.txt). After the install succeeded, the CLI calls `setupSinwanUi(targetDir)`: it checks `bun --version` (the sinwan-ui CLI runs on Bun, whatever the package manager), then runs `bun x sinwan-ui@latest init --defaults --yes` in the project with its output hidden, and returns `{ success, command, error? }`. `@latest` follows the newest sinwan-ui, like the npm versions of the template (llms.versions.txt). It runs after `git init`, so its files are not staged.
+
+Exports: `SINWAN_UI_INIT_ARGS`, `SINWAN_UI_INIT_COMMAND`, `supportsSinwanUi`, `setupSinwanUi(cwd, run?, bunAvailable?)`, `SinwanUiSetup`.
+
+## Examples
+
+```sh
+$ create-sinwan web -t bun-sinwan --ui --skip-git
+✔ Dependencies installed
+✔ sinwan-ui set up
+Add components: bunx sinwan-ui add button
+$ ls web/sinwan-ui.json web/src/lib/utils.ts web/src/styles/global.css
+web/sinwan-ui.json
+web/src/lib/utils.ts
+web/src/styles/global.css
+$ cat web/src/index.css
+@import "./styles/global.css";
+$ grep -c '### Components with sinwan-ui' web/AGENTS.md
+1
+```
+
+```sh
+# On by default, also without a terminal; here the install is skipped, so init is left for later.
+$ create-sinwan web -t vite-sinwan --skip-install --skip-git
+Set sinwan-ui up after installing: bunx sinwan-ui@latest init --defaults --yes
+$ ls web/sinwan-ui.json
+(exit code 1)
+$ create-sinwan plain -t vite-sinwan --no-ui --skip-install --skip-git
+✔ Done.
+$ grep -c 'Components with sinwan-ui' plain/AGENTS.md
+0
+(exit code 1)
+$ create-sinwan api -t bun-sinwan-engine --ui
+sinwan-ui needs a Sinwan frontend template (bun-sinwan, vite-sinwan), not bun-sinwan-engine.
+(exit code 1)
+```
+
+## Pitfalls
+
+- Bun must be on `PATH` even for `-p npm`, `pnpm` or `yarn`: the sinwan-ui CLI runs on Bun. Without it: `sinwan-ui setup failed: bun is not on PATH (the sinwan-ui CLI runs on Bun)`.
+- `init`'s output is hidden. When it fails, run the printed command in the project to see why (network, registry).
+- The `sinwan-ui init` files come after `git add .`: stage them yourself (`git add -A`).
+- Agents and CI get sinwan-ui with every Sinwan frontend app: pass `--no-ui` for an app without it (no `sinwan-ui.json`, theme or `sinwan-ui-core`, and no sinwan-ui rules in `AGENTS.md`).
+- With `--skip-install`, nothing is set up yet but `AGENTS.md` already has the sinwan-ui rules; run the printed `init` command after installing.
+- `AGENTS.md` describes sinwan-ui as soon as `--ui` is chosen, even if `init` then failed; its rule says to run `bunx sinwan-ui@latest init --defaults` when `sinwan-ui.json` is missing.
+
+## Related
+
+- llms.agents.txt — the sinwan-ui part of `AGENTS.md`
+- llms.install.txt — the install that comes first
+- llms.prompts.txt — the question

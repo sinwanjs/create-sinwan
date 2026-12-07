@@ -22,13 +22,14 @@ Argument and options:
 - `-f, --force` — empty the target directory first, keeping `.git` (llms.prompts.txt).
 - `--agents <tools>` — the coding-agent setup: `AGENTS.md` and `agent-notes/` plus `claude`, `cursor` (comma-separated), or `none` for those two only; default `claude` (llms.agents.txt).
 - `--no-agents` — no coding-agent files.
+- `--ui` — set the app up for sinwan-ui components after the install, without asking; the default for `bun-sinwan` and `vite-sinwan` (llms.ui.txt). `--no-ui` — do not, and do not ask.
 - `-V, --version` — prints the CLI version; `-h, --help` — the help text, whose last line is the URL of these docs.
 
-Exit codes: 0 when the project is written (also when the install failed or the package manager is not on `PATH`; the output says so); 1 on an invalid option value (template, language, package manager, agent tool), an unknown option, a missing name or template without a terminal, a non-empty target without `--force`, a cancelled or declined prompt, or an error while writing (`Failed: <message>`); 130 on Ctrl+C while scaffolding or installing.
+Exit codes: 0 when the project is written (also when the install failed or the package manager is not on `PATH`; the output says so); 1 on an invalid option value (template, language, package manager, agent tool), `--ui` with the server template, an unknown option, a missing name or template without a terminal, a non-empty target without `--force`, a cancelled or declined prompt, or an error while writing (`Failed: <message>`); 130 on Ctrl+C while scaffolding or installing.
 
 ## How it works
 
-`index.ts` runs `createProgram().parseAsync(process.argv)` (`cli.ts`, commander). The action first checks the values of `--template`, `--language`, `--package-manager` and `--agents`, and that the package manager is allowed for the template; each failure prints one line on stderr (`Invalid template: foo`, `Template bun-sinwan only supports bun, not npm.`) and exits 1 before anything else. It then collects the `CreateOptions` (`types.ts`) from the flags and, with a terminal, the prompts (llms.prompts.txt); starts a spinner; scaffolds the template and the agent files (llms.templates.txt, llms.versions.txt, llms.agents.txt); prints `Coding-agent setup: …` unless `--no-agents`; runs `git init` unless `--skip-git`; installs unless `--skip-install` (llms.install.txt); and prints the next steps. While the spinner runs, Ctrl+C stops it and exits 130. Every side effect is injected (`CliDeps`), which is how the tests drive the command; `defaultCliDeps` is what the binary uses.
+`index.ts` runs `createProgram().parseAsync(process.argv)` (`cli.ts`, commander). The action first checks the values of `--template`, `--language`, `--package-manager` and `--agents`, and that the package manager is allowed for the template; each failure prints one line on stderr (`Invalid template: foo`, `Template bun-sinwan only supports bun, not npm.`) and exits 1 before anything else. It then collects the `CreateOptions` (`types.ts`) from the flags and, with a terminal, the prompts (llms.prompts.txt); starts a spinner; scaffolds the template and the agent files (llms.templates.txt, llms.versions.txt, llms.agents.txt); prints `Coding-agent setup: …` unless `--no-agents`; runs `git init` unless `--skip-git`; installs unless `--skip-install` (llms.install.txt); runs `sinwan-ui init` when `ui` is set and the install succeeded (llms.ui.txt); and prints the next steps. While the spinner runs, Ctrl+C stops it and exits 130. Every side effect is injected (`CliDeps`), which is how the tests drive the command; `defaultCliDeps` is what the binary uses.
 
 Commander handles unknown options and `--help` / `--version` itself (`error: unknown option '-v'`, exit 1). Colours (kolorist) turn off when the output is not a terminal.
 
@@ -57,6 +58,7 @@ $ create-sinwan my-app -t vite-sinwan --skip-install --skip-git
 Scaffolding vite-sinwan (TypeScript) project with bun...
 ✔ Project scaffolded
 Coding-agent setup: AGENTS.md, agent-notes/, CLAUDE.md, .claude/rules/
+Set sinwan-ui up after installing: bunx sinwan-ui@latest init --defaults --yes
 ✔ Done.
 Next steps:
   cd my-app

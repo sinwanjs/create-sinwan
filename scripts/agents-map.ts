@@ -33,4 +33,5 @@ export const TOPICS: Readonly<Record<string, readonly string[]>> = {
   versions: ["versions.ts"],
   install: ["install.ts"],
   agents: ["agents.ts"],
+  ui: ["ui.ts"],
 };

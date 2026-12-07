@@ -11,6 +11,7 @@ These files describe the `create-sinwan` CLI for coding agents, one doc per task
 - **`--force` deletes the target's contents** (everything but `.git`) before writing. Never pass it for a directory that holds the user's work; without it a non-empty target exits 1 and nothing is touched. [prompts](llms.prompts.txt)
 - **Versions are the newest on npm at scaffold time**, written as `^x.y.z`; they are not tied to the create-sinwan version. Offline, a package is written as `"latest"` with a warning. [versions](llms.versions.txt)
 - **Every project gets a coding-agent setup unless `--no-agents`**: `AGENTS.md` (the rules, pointing to the Sinwan docs in `node_modules`), `agent-notes/` (memory) and, by default, Claude Code files; `--agents claude,cursor` or `--agents none` choose the tool files. [agents](llms.agents.txt)
+- **Sinwan frontend apps get sinwan-ui (components) by default**: `bun-sinwan` and `vite-sinwan` run `sinwan-ui init` after the install (needs Bun on `PATH`), also without a terminal; `--no-ui` skips it, and the interactive CLI asks. [ui](llms.ui.txt)
 - **Install and git run by default and print nothing of their own**: `<pm> install` and `git init && git add .` (no commit) run silently. Use `--skip-install` / `--skip-git` to do them yourself; `git init` runs even inside an existing repository, which nests one. [install](llms.install.txt)
 - **The version flag is `-V`** (`--version`); `-v` is an unknown option (exit 1). [cli](llms.cli.txt)
 - **Exit codes**: 0 when the project is written, even if the install failed or the package manager is missing (read the output); 1 on invalid flags, a missing name or template without a terminal, a non-empty target, a cancelled prompt, or a failed scaffold; 130 on Ctrl+C while scaffolding.
@@ -26,6 +27,7 @@ These files describe the `create-sinwan` CLI for coding agents, one doc per task
 | Why `package.json` says `^x.y.z` or `latest` | [versions](llms.versions.txt) |
 | Installing, git, the "Next steps" | [install](llms.install.txt) |
 | `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/`, `agent-notes/` in the new project | [agents](llms.agents.txt) |
+| sinwan-ui components in the new app | [ui](llms.ui.txt) |
 
 ## Docs
 
@@ -34,4 +36,5 @@ These files describe the `create-sinwan` CLI for coding agents, one doc per task
 - [templates](llms.templates.txt): `bun-sinwan`, `vite-sinwan`, `bun-sinwan-engine` in TypeScript and JavaScript — files, scripts, how they are written
 - [versions](llms.versions.txt): how dependency versions are filled in
 - [install](llms.install.txt): dependency install, `git init`, next steps
+- [ui](llms.ui.txt): `--ui` — sinwan-ui set up after the install
 - [agents](llms.agents.txt): the coding-agent setup of the new project — `--agents`, `--no-agents`, the files and how they are generated
