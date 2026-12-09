@@ -1,7 +1,7 @@
 These are the rules agents most often get wrong. They summarise `node_modules/sinwan/agents/llms.txt` ("Start here"), which is authoritative for the installed version.
 
 - **State is signals.** `const count = signal(0)` (`sinwan/reactivity`); read and write `count.value`. Signals are shallow: replace objects and arrays (`list.value = [...list.value, item]`), do not mutate them. For nested shared state, use a `sinway` store.
-- **A component body runs once.** It is setup, not a render function. Put reactive reads in JSX, `computed` or `effect`; `const total = price.value * qty.value` in the body is a snapshot (SW110). Define components with `cc` from `sinwan/component`.
+- **A component body runs once.** It is setup, not a render function. A `const` that only reads reactive state stays live: the compiler turns `const total = price.value * qty.value` or `const title = props.title` into a getter. A `const` that calls your own function (`const id = nextId(props.id)`) is read once (SW110): use `computed`, mark the helper `/** @sinwan-pure */`, or read it in JSX. An `if` in the body still runs once; use `<Show>` for branches. Define components with `cc` from `sinwan/component`.
 - **Write reads directly in JSX**: `{count.value}`, `when={open.value}`, `disabled={busy.value}`. The compiler makes them reactive. No manual getters (`() => count.value`) on component props (SW101); name callbacks `onX`.
 - **DOM names, not React's**: `class`, lowercase events (`onclick`, `oninput`), `for`.
 - **Effects track automatically**, with no dependency array. Never write a signal inside an effect that reads it (SW208): derive it with `computed`.

@@ -16,6 +16,10 @@ All notable changes to **create-sinwan** are documented in this file. The format
 - **Docs for coding agents** ship in the package under `agents/`. `agents/llms.txt` is the index, with one doc per task: the command and its options, the questions asked and the naming rules, the templates, dependency versions, and install/git. The examples in them are tested against the CLI. `create-sinwan --help` ends with their URL (`https://unpkg.com/create-sinwan@<version>/agents/llms.txt`), and the second line of `dist/cli.js` names them.
 - `bun run check:agents` checks that every source file, option and template is documented. It runs in CI, before release and in the test suite.
 
+### Changed
+
+- **Generated agent rules follow sinwan-compiler 2.0** (`templates/agents/code/sinwan.md`): a component-body `const` that only reads reactive state (`const total = price.value * qty.value`) is described as live, since compiler 2.0 and bun-plugin-sinwan / vite-plugin-sinwan 2.0 turn it into a getter by default; a `const` that calls your own function is still read once (SW110), and a setup `if` still runs once. New projects get the 2.x plugins because versions are resolved from npm when the project is created.
+
 ## [1.1.0] - 2026-10-29
 
 ### Changed
