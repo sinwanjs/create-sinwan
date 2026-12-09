@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
+import { stripVTControlCharacters } from "node:util";
 import packageJson from "../package.json" with { type: "json" };
 import {
   AGENT_DOCS_URL,
@@ -35,6 +36,7 @@ function setup(
   overrides: Partial<CliDeps> = {},
 ) {
   const events: string[] = [];
+  const record = (line: string) => events.push(stripVTControlCharacters(line));
   const prompted: CliArgs[] = [];
   const interrupts: (() => void)[] = [];
   const deps: CliDeps = {
@@ -63,21 +65,21 @@ function setup(
     },
     spinner: () => ({
       start: (msg) => {
-        events.push(`start ${msg}`);
+        record(`start ${msg}`);
       },
       stop: (msg) => {
-        events.push(`stop ${msg}`);
+        record(`stop ${msg}`);
       },
       message: (msg) => {
-        events.push(`message ${msg}`);
+        record(`message ${msg}`);
       },
       cancel: () => {},
       error: () => {},
       clear: () => {},
       isCancelled: false,
     }),
-    log: (message) => events.push(`log ${message}`),
-    error: (message) => events.push(`error ${message}`),
+    log: (message) => record(`log ${message}`),
+    error: (message) => record(`error ${message}`),
     exit: (code) => {
       throw new ExitSignal(code);
     },
