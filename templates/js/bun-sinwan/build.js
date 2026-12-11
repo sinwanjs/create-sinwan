@@ -11,7 +11,7 @@ const entrypoints = [...new Bun.Glob("*.html").scanSync()];
 const result = await Bun.build({
   entrypoints,
   outdir,
-  plugins: [tailwind, sinwan()],
+  plugins: [tailwind, sinwan({ dev: false })],
   minify: true,
   // Absolute asset URLs so deep links such as /about/team load /chunk-*.js.
   publicPath: "/",

@@ -2,6 +2,13 @@
 
 All notable changes to **create-sinwan** are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/) and create-sinwan adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-10
+
+### Fixed
+
+- **The Bun templates built production in development mode.** `build.ts`/`build.js` called `sinwan()`, whose `dev` follows `NODE_ENV`, and `bun run build` does not set it: the bundle got Sinwan's development runtime (dev warnings, larger) and development compiler output. They now call `sinwan({ dev: false })`. The `define` of `process.env.NODE_ENV` only changes the bundled code, not the plugin.
+- **`sinwan-plugin.ts`/`.js` comment**: it said the build runs without the cross-file cache; `sinwan()` turns it on by default, which is correct for apps since sinwan-compiler 2.0.2.
+
 ## [1.2.0] - 2026-12-07
 
 ### Fixed
